@@ -9,7 +9,8 @@ import { render as inkRender } from 'ink';
 import { EventEmitter } from 'node:events';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { waitFor } from '@testing-library/react';
-import type { GitDiffHunk, GitDiffResult } from '@qwen-code/qwen-code-core';
+import type { StructuredPatchHunk as Hunk } from 'diff';
+import type { GitDiffResult } from '@qwen-code/qwen-code-core';
 import { DiffDialog } from './DiffDialog.js';
 import { KeypressProvider } from '../contexts/KeypressContext.js';
 import { ShellFocusContext } from '../contexts/ShellFocusContext.js';
@@ -21,7 +22,7 @@ import { ShellFocusContext } from '../contexts/ShellFocusContext.js';
 const { diffState } = vi.hoisted(() => ({
   diffState: {
     result: null as GitDiffResult | null,
-    hunks: new Map<string, GitDiffHunk[]>(),
+    hunks: new Map<string, Hunk[]>(),
   },
 }));
 vi.mock('../hooks/useDiffData.js', () => ({

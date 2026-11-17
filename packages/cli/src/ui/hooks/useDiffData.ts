@@ -6,20 +6,20 @@
 
 import { ConfigContext } from '../contexts/ConfigContext.js';
 import { useContext, useEffect, useState } from 'react';
+import type { StructuredPatchHunk as Hunk } from 'diff';
 import { createDebugLogger } from '@qwen-code/qwen-code-core/utils/debugLogger.js';
 import {
   fetchGitDiff,
   fetchGitDiffHunks,
-  type GitDiffHunk,
-  type GitDiffResult,
 } from '@qwen-code/qwen-code-core/utils/gitDiff.js';
+import type { GitDiffResult } from '@qwen-code/qwen-code-core/utils/gitDiff.js';
 
 const debugLogger = createDebugLogger('DiffDialog');
 
 export interface CurrentDiffData {
   /** `null` ⇒ not a git repo / HEAD missing / mid-rebase / etc. */
   result: GitDiffResult | null;
-  hunks: Map<string, GitDiffHunk[]>;
+  hunks: Map<string, Hunk[]>;
   loading: boolean;
 }
 
@@ -45,7 +45,7 @@ export function useDiffData(cwd: string | undefined): CurrentDiffData {
   const config = useContext(ConfigContext);
   const sandboxed = Boolean(config?.getShellExecutionSandbox?.());
   const [result, setResult] = useState<GitDiffResult | null>(null);
-  const [hunks, setHunks] = useState<Map<string, GitDiffHunk[]>>(new Map());
+  const [hunks, setHunks] = useState<Map<string, Hunk[]>>(new Map());
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -64,7 +64,7 @@ export function useDiffData(cwd: string | undefined): CurrentDiffData {
       }),
       fetchGitDiffHunks(cwd).catch((err) => {
         debugLogger.debug(`fetchGitDiffHunks failed: ${err}`);
-        return new Map<string, GitDiffHunk[]>();
+        return new Map<string, Hunk[]>();
       }),
     ])
       .then(([statsRes, hunksRes]) => {

@@ -16,20 +16,11 @@ import {
   unlink,
 } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { diffLines, structuredPatch } from 'diff';
-
-/**
- * Local type definitions for diff package v7.x which doesn't export these types.
- * Structure matches the internal hunk/patch format used by structuredPatch.
- */
-interface DiffHunk {
-  oldStart: number;
-  oldLines: number;
-  newStart: number;
-  newLines: number;
-  lines: string[];
-}
-
+import {
+  diffLines,
+  structuredPatch,
+  type StructuredPatchHunk as Hunk,
+} from 'diff';
 import { Storage } from '../config/storage.js';
 import { renameWithRetry } from '../utils/atomicFileWrite.js';
 import { createDebugLogger } from '../utils/debugLogger.js';
@@ -112,7 +103,7 @@ export interface RewindResult {
 
 export interface TurnFileDiff {
   filePath: string;
-  hunks: DiffHunk[];
+  hunks: Hunk[];
   isNewFile: boolean;
   isDeleted: boolean;
   linesAdded: number;
