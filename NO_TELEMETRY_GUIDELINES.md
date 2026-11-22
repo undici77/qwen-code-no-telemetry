@@ -277,6 +277,15 @@ Every successful merge REQUIRES:
     grep -n "Upstream base" NOTICE           # must show the new version
     ```
 
+21. **NEW-FEATURE AUDIT** ⚠️ Every feature, channel, package or dependency that is **new in the merge** must be audited by reading its code and its transitive dependencies, not only by the gates above. The gates verify the fork's own patches and a fixed list of hosts; they cannot tell you what a new feature sends, and `check:egress` only exercises the scenarios it has (startup, tool call, web search, artifact publish). A new feature is unaudited until all of these are done:
+
+    - **List it**: diff the manifests and workspace lists against the previous tag (`npm run report:merge-egress -- <previous-tag> <new-tag>`, plus `git diff <previous-tag> <new-tag> --stat -- 'packages/*/package.json' pnpm-workspace.yaml`).
+    - **Read the installed code**, including transitive dependencies in `node_modules`: hosts (`grep -rhoE "https?://..."`), network primitives, telemetry/analytics/tracing wrappers, and anything named `telemetry`, `analytics`, `trace`, `metrics`, `x-client-*`, `user-agent`, `machine`/`device`/`install` identifiers. A dependency's own client telemetry counts even when it only goes to the host the feature needs anyway.
+    - **Run it**: if a feature can make network calls, exercise it under the egress probe or a local stand-in server and read what it sends. A green `check:egress` that never reached the feature proves nothing about it.
+    - **Decide and record**: neutralize (no-op stub, `patch-package`, alias), exclude the feature, or document why it is inert — in the commit message and the final report. "Looks inert" without the evidence above is not a decision.
+
+    v0.28.4 case: the MS Teams channel brought `@microsoft/agents-hosting`, `@microsoft/agents-telemetry` and `@azure/msal-node`. The first pass passed every gate; only a later read of `msal-common` found the `x-client-SKU/VER/OS/CPU` and `x-client-current/last-telemetry` fields sent on token requests.
+
 ---
 
 ## 4. Versioning Strategy: Two-Layer Approach
