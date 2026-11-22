@@ -3,7 +3,7 @@ Modified fork of QwenLM/qwen-code (https://github.com/QwenLM/qwen-code)
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 Upstream copyright: Copyright 2025 Google LLC; Copyright 2025 Qwen.
-Upstream base: v0.28.0
+Upstream base: v0.28.4
 
 This is an unofficial fork. It is not affiliated with or endorsed by the Qwen
 team or Alibaba; upstream names are used only to identify its origin.

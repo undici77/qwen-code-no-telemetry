@@ -1,7 +1,7 @@
 {
   "name": "@qwen-code/qwen-code-core",
   "private": true,
-  "version": "0.28.0",
+  "version": "0.28.4",
   "description": "Qwen Code Core",
   "repository": {
     "type": "git",
@@ -114,6 +114,7 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@modelcontextprotocol/core": "2.4.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@qwen-code/network-policy": "file:../network-policy",
     "@xterm/headless": "5.5.0",
     "acorn": "^8.18.0",
     "acorn-walk": "^8.3.5",

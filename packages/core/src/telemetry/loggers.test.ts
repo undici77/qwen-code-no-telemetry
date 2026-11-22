@@ -1025,7 +1025,7 @@ describe('loggers', () => {
       expectRequestSessionId();
     });
 
-    it('keeps task identity local to UI telemetry', () => {
+    it('keeps task identity and the first visible offset local to UI telemetry', () => {
       const event = new ApiResponseEvent(
         'test-response-id',
         'test-model',
@@ -1036,6 +1036,7 @@ describe('loggers', () => {
         undefined,
         'general-purpose',
       );
+      event.first_visible_offset_ms = 80;
 
       logApiResponse(mockConfig, event, undefined, {
         id: 'general-purpose-12345678',
@@ -1048,6 +1049,7 @@ describe('loggers', () => {
           subagent_name: 'general-purpose',
           subagent_id: 'general-purpose-12345678',
           subagent_task_name: 'inspect customer records',
+          first_visible_offset_ms: 80,
         }),
         'test-session-id',
       );
@@ -1055,6 +1057,7 @@ describe('loggers', () => {
       expect(attributes.subagent_name).toBe('general-purpose');
       expect(attributes).not.toHaveProperty('subagent_id');
       expect(attributes).not.toHaveProperty('subagent_task_name');
+      expect(attributes).not.toHaveProperty('first_visible_offset_ms');
     });
 
     const responseWithUsage = (promptId: string) =>

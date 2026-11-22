@@ -21,7 +21,7 @@ import { VISION_BRIDGE_MAX_IMAGES } from '../../utils/vision-bridge-constants.js
 
 const debugLogger = createDebugLogger('VISION_BRIDGE');
 const BRIDGE_MAX_OUTPUT_TOKENS = 2048;
-const VISION_BRIDGE_TIMEOUT_MS = 30_000;
+export const VISION_BRIDGE_TIMEOUT_MS = 30_000;
 // One retry on timeout, with a fresh timeout budget per attempt: a transient
 // latency spike on the vision endpoint shouldn't permanently drop the image.
 const VISION_BRIDGE_MAX_ATTEMPTS = 2;
