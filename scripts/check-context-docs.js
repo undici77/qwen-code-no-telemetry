@@ -868,6 +868,35 @@ for (const name of [
     'package-scripts.test.js pins the set to the workspace members exactly, so an excluded member must not be listed',
   );
 }
+
+// The workspace lists are only half the story: v0.28.7 opened a second re-entry
+// path that neither list could see. `packages/qwen` (@qwen-code/qwen-code-next,
+// "Qwen Code CLI on the Harness kernel") is matched by the `packages/*` glob, so
+// it joined as a member, and its `file:../harness/cli` dependency dragged the
+// whole excluded tree back into the lockfile — 14 harness importers — and then
+// failed to build, because harness is a tree the fork never compiles. So the
+// load-bearing assertion is on the generated lockfile, not on the declarations:
+// it catches any future vector, not only the two known ones.
+check(
+  '§22 pnpm-lock.yaml has no packages/harness importer',
+  existsSync('pnpm-lock.yaml') &&
+    !read('pnpm-lock.yaml').includes('packages/harness/'),
+  'the excluded tree re-entered the dependency graph — find the file:/workspace: edge',
+);
+if (existsSync('packages/qwen/package.json')) {
+  const qwen = JSON.parse(read('packages/qwen/package.json'));
+  const qwenDeps = JSON.stringify(qwen.dependencies ?? {});
+  check(
+    '§22 packages/qwen declares no harness dependency',
+    !/@qwen-code\/(cli|core|resource)|\.\.\/harness/.test(qwenDeps),
+    qwenDeps,
+  );
+  check(
+    '§22 packages/qwen runs no build, test or typecheck',
+    Object.keys(qwen.scripts ?? {}).length === 0,
+    JSON.stringify(qwen.scripts),
+  );
+}
 check(
   '§22 harness manifest declares no @opentelemetry dependency',
   !/@opentelemetry/.test(read('packages/harness/core/package.json')),

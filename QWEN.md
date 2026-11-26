@@ -37,7 +37,7 @@ NEVER-clauses only — read the § rule file before editing what it governs.
 - **§19** `clearContextOnIdle` triggers default to `-1`; never restore 60 min / 500k.
 - **§20** `setTools()` builds declarations via `runOutsideAgentContext`.
 - **§21** never edit `LICENSE` or headers; each patch gets a `NOTICE` line.
-- **§22** `packages/harness/**` stays out of both workspace lists, never `!`-negated, and out of the `.pnpmfile.mjs` set; its `telemetry.ts` names no host.
+- **§22** `packages/harness/**` stays out of both workspace lists, never `!`-negated, out of the `.pnpmfile.mjs` set, and unreachable by any `file:` edge; its `telemetry.ts` names no host.
 
 ### Gate
 
