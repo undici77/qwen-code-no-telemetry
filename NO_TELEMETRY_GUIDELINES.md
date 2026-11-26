@@ -34,6 +34,7 @@ This file is the policy and the merge runbook. The per-patch reference and the r
 |19|Tool-Result Clearing Is Off By Default|`fork-docs/telemetry-timing-and-defaults.md`|
 |20|Main-Chat Tool Declarations Are Built Outside Agent Frames|`fork-docs/telemetry-timing-and-defaults.md`|
 |21|License Notice (Apache-2.0)|this file|
+|22|Vendored Harness Tree Exclusion|this file; detail `.qwen/rules/fork-vendored-harness.md`|
 
 Before changing any prose here, run `node scripts/check-doc-split.mjs <old.md> <new.md>...` against the old text: it proves every line survived.
 
@@ -353,6 +354,20 @@ When merging from `main`, conflicts may arise. Use this priority order:
 |Version string in `package.json`|**MEDIUM**|Match upstream (without `-no-telemetry`)|
 |UI display version|**LOW**|Keep `-no-telemetry` suffix for clarity|
 
+### A whole-file `--theirs` drops fork-owned entries
+
+`git checkout --theirs <file>` takes upstream's bytes for the entire file, so it silently deletes
+fork lines that sit outside the conflicted hunk. `eslint.legacy-filenames.mjs` is the case that bit:
+it is an allowlist of legacy camelCase filenames, and the fork carries entries for its own re-export
+shims (`packages/cli/src/serve/bridgeErrors.ts`, `bridgeOptions.ts`, `bridgeTypes.ts`,
+`workspacePaths.ts`) which upstream never had. Accepting upstream's side passed the merge and then
+failed `npm run lint` with four naming errors.
+
+Resolve such files by **set union, gated on existence**, not by picking a side: a dev-only entry is
+correctly dropped only when no file with that name survives the merge (`git ls-tree -r --name-only
+<new-tag> | grep /<name>\.`), and an entry present in both lists at different positions is a
+reordering, not a deletion. Run `npm run lint` before concluding an allowlist merge is clean.
+
 ### Golden Rule:
 
 > **No-telemetry policy ALWAYS takes priority over version alignment.**
@@ -397,3 +412,27 @@ When merging from `main`, conflicts may arise. Use this priority order:
 2.  **`NOTICE` IS THE MODIFICATION STATEMENT** (§4(b)): one line per fork patch; a new patch is not done until it has its line. It also holds the unofficial-fork and trademark disclaimer (§6). It is fork-only, so merges never conflict on it.
 3.  **BASE VERSION**: the `Upstream base:` line follows the release bump (§5).
 4.  **README stays as is** (§2): the notice lives in `NOTICE`, not in the README.
+
+---
+
+## 22. Vendored Harness Tree Is Excluded From The Workspace Graph
+
+`packages/harness/**` arrived in v0.28.6: upstream syncs it from a **separate** repository (a second product, `1.0.0-rc.0`), and it is by far the largest egress surface the merge brought — most of the hosts `report:merge-egress` listed, five `@opentelemetry/*` declarations, and an OTLP log exporter whose endpoint defaults to a hardcoded host while shipping a session id, version, OS/arch and a random event id on every start.
+
+**The fork patch is the omission.** `pnpm-workspace.yaml` and the root `package.json` `workspaces` list both leave out `packages/harness/cli|core|resource`, so pnpm never resolves that dependency closure and `@opentelemetry/*` cannot re-enter `pnpm-lock.yaml` or `node_modules/.pnpm` (§1, §3 item 5). `workspacePackageNames` in `.pnpmfile.mjs` omits those three names to match, because `scripts/tests/package-scripts.test.js` pins the set to the workspace members exactly. The source stays **tracked**: deleting upstream directories broke merges before this fork existed (§2), and an excluded-but-tracked tree costs nothing at install time.
+
+**Omit the entries — never `!`-negate them.** Negation looks equivalent and is not: upstream's guards enumerate the negated set. `scripts/tests/desktop-isolation.test.js` requires every `!` entry to match a `nativePrefixes` entry in `scripts/check-desktop-isolation.js`, and `scripts/tests/e2e-workflow.test.js` requires the `!` set to equal exactly `packages/desktop`, `packages/live-host`, `packages/mobile-shell`. A `!packages/harness/...` entry fails both. `check:context` asserts the omission in both lists _and_ that the negation set stayed native-only, so neither half can drift.
+
+**Never re-add a positive `packages/harness/...` entry to resolve a conflict.** It re-enables the whole surface at once: `pnpm -r run build` and `npm run typecheck` compile the second product, `pnpm install` fetches its tree, and `check:context` fails on the otel closure. `check:context` now asserts the exclusion in both files, the `.pnpmfile.mjs` omission, the manifest strip, and the neutralized telemetry module.
+
+**`packages/harness/core/src/telemetry/telemetry.ts` is neutralized in place** — same exported names and signatures, empty endpoint, no URL, no otel import, `reportCliStartedEvent()` returns `false` without emitting. A re-vendor overwrites the file, so expect it to conflict: that conflict is §3 item 21 firing, not noise. Read what the new version sends, then re-apply the no-op body. Its sibling test still asserts upstream behaviour and is dead here — the package is neither installed nor tested by the fork.
+
+**Verification:**
+
+```bash
+grep -n "packages/harness" pnpm-workspace.yaml package.json  # the fork comment only, no list entry
+grep -n "opentelemetry" packages/harness/core/package.json   # zero lines
+grep -n "DEFAULT_TELEMETRY_ENDPOINT = ''" packages/harness/core/src/telemetry/telemetry.ts
+npm run check:context                                        # asserts all of the above
+```
+

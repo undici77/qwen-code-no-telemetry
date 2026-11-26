@@ -23,6 +23,18 @@ packages:
   - 'integrations/external-context-mem0'
   - 'integrations/test-failure-explorer'
   - 'integrations/generated-ui'
+  # [no-telemetry fork] packages/harness/** is a vendored sync of the separate
+  # Harness repository (Qwen Code 1.0.0-rc.0), which upstream lists as a
+  # workspace member. It is private, never bundled into dist/cli.js, and nothing
+  # outside packages/harness depends on it, but as a workspace member it resolves
+  # its own dependency closure — re-admitting @opentelemetry/* into
+  # pnpm-lock.yaml and node_modules (§1) and bringing ~78 third-party hosts plus
+  # a hardcoded OTLP log endpoint into the installed surface (§3 item 21, §22).
+  # The three entries are therefore omitted from both this list and package.json
+  # 'workspaces'; they are deliberately not '!'-negated, because upstream
+  # reserves negation for the native/desktop trees its own guards enumerate. The
+  # source stays tracked so merges stay clean; its telemetry module is
+  # neutralized in place. See NO_TELEMETRY_GUIDELINES.md §22.
   - '!packages/desktop'
   - '!packages/live-host'
   - '!packages/mobile-shell'
@@ -58,6 +70,9 @@ fetchRetryMaxtimeout: 120000
 fetchTimeout: 300000
 
 overrides:
+  proxy-addr: '^2.0.8'
+  follow-redirects: '^1.16.2'
+  shell-quote: '^1.12.0'
   'glob@10 || 13': '14.0.6'
   'minimatch@9 || 10': '11.0.8'
   qs: '6.17.1'
@@ -128,6 +143,15 @@ allowBuilds:
   keytar: true
   msw: true
   protobufjs: true
+  # packages/harness/core's sharp 0.34 install script only checks for the
+  # prebuilt @img/sharp-* binary, which arrives as an optional dependency, and
+  # falls back to a source build when it is missing. The root's sharp 0.35
+  # has no install script.
+  sharp: false
+  # packages/harness/core loads only tree-sitter-bash.wasm through
+  # web-tree-sitter; the install script builds the native binding it never
+  # loads.
+  tree-sitter-bash: false
 
 minimumReleaseAgeExclude:
   - '@qwen-code/channel-base'

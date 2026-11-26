@@ -36,6 +36,14 @@ vi.mock('./session-title-sidecar.js', async (importOriginal) => ({
   moveSessionTitleSidecar: vi.fn(),
 }));
 
+// These renames use mocked JSONL and stat calls rather than actual paths.
+vi.mock('./session-archive-write-fence.js', () => ({
+  acquireSessionArchiveWriteLock: vi.fn(async () => ({
+    assertHeld: vi.fn(),
+    release: vi.fn(async () => {}),
+  })),
+}));
+
 describe('SessionService - rename and custom title', () => {
   let sessionService: SessionService;
 

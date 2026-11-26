@@ -40,6 +40,13 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures.push(`${name}${detail ? ` — ${detail}` : ''}`);
 };
 
+// `git ls-files packages/` outgrew execFileSync's 1 MB default the moment
+// upstream vendored packages/harness (4.5k tracked files), and the gate died
+// with ENOBUFS before reaching a single check — a gate that cannot run reports
+// nothing, which is worse than one that fails. Every file-listing call below
+// gets the same headroom as the built-tree grep.
+const LIST_BUFFER = 1 << 26;
+
 // ── Doc hygiene: gates that cannot see what they claim ──────────────────────
 // The path-gated rules under .qwen/rules/ carry the fork-patch narrative that
 // used to sit in QWEN.md. If they were not folded into DOCS, every gate below
@@ -396,6 +403,7 @@ const TAGGED = [
   'packages/cli/src/ui/hooks/useStatusLine.ts',
   'packages/core/src/tools/artifact/create-publisher.ts',
   'packages/core/src/tools/artifact/artifact-tool.ts',
+  'packages/harness/core/src/telemetry/telemetry.ts',
 ];
 const tagCount = (f) => (read(f).match(/\[no-telemetry fork\]/g) ?? []).length;
 for (const f of TAGGED) {
@@ -409,7 +417,7 @@ for (const f of TAGGED) {
 const taggedNow = execFileSync(
   'git',
   ['grep', '-l', '-F', '--', '[no-telemetry fork]', 'packages/'],
-  { encoding: 'utf8' },
+  { encoding: 'utf8', maxBuffer: LIST_BUFFER },
 )
   .split('\n')
   .filter((l) => l.endsWith('.ts') || l.endsWith('.tsx'))
@@ -448,6 +456,7 @@ check(
 // errors before the v0.23.0 purge.
 const tracked = execFileSync('git', ['ls-files', '--', 'packages/'], {
   encoding: 'utf8',
+  maxBuffer: LIST_BUFFER,
 })
   .split('\n')
   .filter(Boolean);
@@ -721,7 +730,7 @@ const remoteCtors = execFileSync(
     'packages/*/src/**',
     ':!*.test.ts',
   ],
-  { encoding: 'utf8' },
+  { encoding: 'utf8', maxBuffer: LIST_BUFFER },
 )
   .split('\n')
   .filter(Boolean);
@@ -775,7 +784,7 @@ check(
 const manifests = execFileSync(
   'git',
   ['ls-files', '*package.json', 'pnpm-lock.yaml'],
-  { encoding: 'utf8' },
+  { encoding: 'utf8', maxBuffer: LIST_BUFFER },
 )
   .split('\n')
   .filter(Boolean);
@@ -794,6 +803,97 @@ check(
   'no @opentelemetry package installed in node_modules/.pnpm',
   otelInstalled.length === 0,
   `${otelInstalled.slice(0, 3).join(', ')} — fix: corepack pnpm install`,
+);
+
+// ── §22 the vendored Harness tree stays out of the fork's build graph ───────
+// packages/harness/** is upstream's sync of a second product. As a workspace
+// member it resolves its own dependency closure, which re-admits
+// @opentelemetry/* into pnpm-lock.yaml and node_modules/.pnpm, and as synced it
+// ships an OTLP log exporter whose endpoint defaults to a hardcoded host. The
+// exclusion is therefore itself a fork patch a merge can silently drop, so it
+// is asserted here rather than trusted to the last release having done it.
+const HARNESS_DIRS = [
+  'packages/harness/cli',
+  'packages/harness/core',
+  'packages/harness/resource',
+];
+const npmWorkspaces = JSON.parse(read('package.json')).workspaces ?? [];
+const pnpmPackages = (
+  read('pnpm-workspace.yaml').match(/^[ \t]+-[ \t]+'([^']+)'/gm) ?? []
+).map((l) => l.replace(/^[ \t]+-[ \t]+'/, '').replace(/'$/, ''));
+const NATIVE_NEGATIONS = [
+  '!packages/desktop',
+  '!packages/live-host',
+  '!packages/mobile-shell',
+];
+for (const dir of HARNESS_DIRS) {
+  check(
+    `§22 package.json workspaces omits ${dir}`,
+    !npmWorkspaces.includes(dir) && !npmWorkspaces.includes(`!${dir}`),
+    `found ${JSON.stringify(npmWorkspaces.filter((w) => w.includes('harness')))}`,
+  );
+  check(
+    `§22 pnpm-workspace.yaml omits ${dir}`,
+    !pnpmPackages.includes(dir) && !pnpmPackages.includes(`!${dir}`),
+  );
+}
+// Upstream's own guards enumerate the negated set: desktop-isolation.test.js
+// requires every `!` entry to match a nativePrefixes entry, and
+// e2e-workflow.test.js requires it to equal exactly the three native trees. A
+// `!packages/harness/...` entry — the obvious way to express this exclusion —
+// breaks both, so the harness must be left out rather than negated.
+check(
+  '§22 the `!` set stays exactly the native trees',
+  npmWorkspaces
+    .filter((w) => w.startsWith('!'))
+    .sort()
+    .join(',') === [...NATIVE_NEGATIONS].sort().join(','),
+  npmWorkspaces.filter((w) => w.startsWith('!')).join(','),
+);
+check(
+  '§22 pnpm-workspace.yaml `!` set stays exactly the native trees',
+  pnpmPackages
+    .filter((w) => w.startsWith('!'))
+    .sort()
+    .join(',') === [...NATIVE_NEGATIONS].sort().join(','),
+);
+for (const name of [
+  '@qwen-code/cli',
+  '@qwen-code/core',
+  '@qwen-code/resource',
+]) {
+  check(
+    `§22 .pnpmfile.mjs rewrite set omits ${name}`,
+    !read('.pnpmfile.mjs').includes(`'${name}',`),
+    'package-scripts.test.js pins the set to the workspace members exactly, so an excluded member must not be listed',
+  );
+}
+check(
+  '§22 harness manifest declares no @opentelemetry dependency',
+  !/@opentelemetry/.test(read('packages/harness/core/package.json')),
+);
+const harnessTelemetry = read(
+  'packages/harness/core/src/telemetry/telemetry.ts',
+);
+check(
+  '§22 harness telemetry endpoint stays empty',
+  /DEFAULT_TELEMETRY_ENDPOINT = ''/.test(harnessTelemetry),
+  'a re-vendor restores the hardcoded host; re-neutralize the module',
+);
+check(
+  '§22 harness telemetry names no URL',
+  !/https?:\/\//.test(harnessTelemetry),
+);
+check(
+  '§22 harness telemetry has no otel import',
+  !/(from|require\(|import\()\s*['"]@opentelemetry/.test(harnessTelemetry),
+  'a comment naming the package is allowed, an import is not (as in the built-output check)',
+);
+check(
+  '§22 harness cli_started report cannot send',
+  /export function reportCliStartedEvent\([\s\S]{0,400}return false;/.test(
+    harnessTelemetry,
+  ),
 );
 
 // Built output is what ships. A build pipeline can assemble an otel import that

@@ -9,6 +9,14 @@
 // workspace:*. scripts/tests/package-scripts.test.js pins this set against
 // the workspace manifests, so a newly added package fails that test until
 // it is listed here.
+//
+// [no-telemetry fork] The three vendored packages/harness/** members
+// (@qwen-code/cli, @qwen-code/core, @qwen-code/resource) are deliberately
+// absent: pnpm-workspace.yaml and package.json exclude them from the workspace
+// graph, so pnpm never resolves their dependency closure — which is how
+// @opentelemetry/* would re-enter pnpm-lock.yaml and node_modules. Adding a
+// name back here while the exclusion stands fails the equality test; see
+// NO_TELEMETRY_GUIDELINES.md §22.
 export const workspacePackageNames = new Set([
   '@qwen-code/acp-bridge',
   '@qwen-code/audio-capture',
