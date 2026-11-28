@@ -83,6 +83,7 @@ This branch must remain aligned with upstream `main`.
 Every successful merge REQUIRES:
 
 1.  **NODE VERSION**: Ensure you are using **Node.js >= 22.0.0** to avoid `EBADENGINE` warnings.
+    The fork builds on **Node.js 24**: `install.sh` / `local-install.sh` pin `NODE_VERSION="24"` (fork-owned) and `.nvmrc` holds `24` — resolve `.nvmrc` to OURS on conflict. `engines` stays upstream's `>=22`; esbuild `target: 'node22'` only sets output syntax and stays too.
 2.  **VERSION SYNC**: Update version in ALL `package.json` files (and `integrations/*/qwen-extension.json`, and the internal `@qwen-code/*` pins) to match upstream. **DO NOT** append `-no-telemetry` to the version string. Run `node scripts/resolve-version-conflicts.mjs` first: it takes upstream's side of a hunk only when both sides are single `version` / `sandboxImageUri` / `@qwen-code/*` lines, and refuses everything else. A refused hunk is a real change that must be read — v0.27.2 carried `zod` 3→4 in the gitlab channel — never defaulted.
 3.  **DOCKER/SANDBOX SYNC**: Update `sandboxImageUri` in root `package.json` and `Dockerfile` to match the new version.
 4.  **CLEAN BUILD ARTIFACTS**: If seeing "No matching export" errors in `esbuild`, run a selective cleanup:

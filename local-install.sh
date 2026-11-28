@@ -23,7 +23,7 @@ set -o pipefail
 # Configuration
 # ---------------------------------------------------------------------------
 NVM_VERSION="v0.40.3"
-NODE_VERSION="22"
+NODE_VERSION="24"
 NPM_PREFIX="${HOME}/.npm-global"   # npm global prefix — stays in $HOME
 NVM_DIR="${HOME}/.nvm"             # NVM install dir   — stays in $HOME
 
@@ -301,6 +301,10 @@ configure_shell() {
             echo "# Restore npm prefix after NVM"
             echo "export PATH=\"\${HOME}/.npm-global/bin:\${PATH}\""
         } >> "${shell_cfg}"
+        changed=true
+    elif grep -qE '^nvm use [0-9]+ >/dev/null 2>&1$' "${shell_cfg}" \
+        && ! grep -qxF "nvm use ${NODE_VERSION} >/dev/null 2>&1" "${shell_cfg}"; then
+        sed -i -E "s|^nvm use [0-9]+ >/dev/null 2>&1$|nvm use ${NODE_VERSION} >/dev/null 2>\&1|" "${shell_cfg}"
         changed=true
     fi
 
