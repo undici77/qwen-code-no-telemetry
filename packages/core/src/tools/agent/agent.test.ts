@@ -371,6 +371,10 @@ describe('AgentTool', () => {
     };
     config = {
       getProjectRoot: vi.fn().mockReturnValue('/test/project'),
+      getProjectMemoryOwner: () => ({
+        cwd: '/test/project',
+        memoryBaseDir: '/test/runtime',
+      }),
       getTargetDir: vi.fn().mockReturnValue('/test/project'),
       getCwd: vi.fn().mockReturnValue('/test/project'),
       getWorkingDir: vi.fn().mockReturnValue('/test/project'),
@@ -3556,9 +3560,21 @@ describe('AgentTool', () => {
         .mockReturnValue(
           client as unknown as ReturnType<Config['getLlmClient']>,
         );
-    const chatWith = (generationConfig: object) => ({
+    const chatWith = (
+      generationConfig: object,
+      dispatchedConfig?: object,
+      dispatchedRequest?: object,
+    ) => ({
       getChat: vi.fn().mockReturnValue({
         getGenerationConfig: vi.fn().mockReturnValue(generationConfig),
+        ...(dispatchedConfig && {
+          getDispatchedGenerationConfig: vi
+            .fn()
+            .mockReturnValue(dispatchedConfig),
+        }),
+        ...(dispatchedRequest && {
+          getDispatchedRequest: vi.fn().mockReturnValue(dispatchedRequest),
+        }),
       }),
     });
     /** Parent declarations `[name, description][]` (+ registry names). */
@@ -3962,6 +3978,37 @@ describe('AgentTool', () => {
       await runFork(forkParams('some task', { fork_turns: '1' }));
       expect(getHistory).toHaveBeenCalledWith();
       expectSeed([h.startup, h.secondUser, h.secondModel]);
+    });
+
+    it('inherits the dispatched parent prompt instead of a later canonical variant', async () => {
+      const generationConfig = {
+        systemInstruction: 'dispatched parent instruction',
+      };
+      const runtimeView = {
+        contentGenerator: {
+          generateContent: vi.fn(),
+          generateContentStream: vi.fn(),
+          embedContent: vi.fn(),
+        },
+        contentGeneratorConfig: {
+          ...config.getContentGeneratorConfig(),
+          model: 'dispatched-parent-model',
+        },
+      };
+      llmClient({
+        getHistory: vi.fn().mockReturnValue([]),
+        ...chatWith(
+          { systemInstruction: 'canonical model instruction' },
+          generationConfig,
+          { model: 'dispatched-parent-model', generationConfig, runtimeView },
+        ),
+      });
+      await runFork(forkParams('some task'));
+      expect(createArgs()?.[2]).toMatchObject({
+        renderedSystemPrompt: 'dispatched parent instruction',
+      });
+      expect(createArgs()?.[3]).toEqual({ model: 'dispatched-parent-model' });
+      expect(createArgs()?.[8]).toBe(runtimeView);
     });
 
     it('caps fork turns and uses bubble approval mode', async () => {
@@ -4485,18 +4532,42 @@ describe('AgentTool', () => {
       );
     });
 
-    it('should re-execute subagent when stop hook returns shouldStopExecution', async () => {
-      vi.mocked(mockHookSystem.fireSubagentStopEvent)
-        .mockResolvedValueOnce(
-          stopOutput(
-            'Output is incomplete',
-            vi.fn().mockReturnValue(false),
-            vi.fn().mockReturnValueOnce(true),
-          ),
-        )
-        .mockResolvedValueOnce(undefined as never);
+    it('lets the subagent stop when the stop hook returns continue: false without a block', async () => {
+      vi.mocked(mockHookSystem.fireSubagentStopEvent).mockResolvedValueOnce(
+        stopOutput(
+          'Output is incomplete',
+          vi.fn().mockReturnValue(false),
+          vi.fn().mockReturnValue(true),
+        ),
+      );
       await runFg();
-      expect(mockAgent.execute).toHaveBeenCalledTimes(2);
+      expect(mockAgent.execute).toHaveBeenCalledTimes(1);
+      expect(mockHookSystem.fireSubagentStopEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not restart a subagent stopped by a tool hook', async () => {
+      vi.mocked(mockAgent.getTerminateMode).mockImplementation(() =>
+        vi.mocked(mockAgent.execute).mock.calls.length === 1
+          ? AgentTerminateMode.HOOK_STOPPED
+          : AgentTerminateMode.GOAL,
+      );
+      vi.mocked(mockAgent.getFinalText).mockImplementation(() =>
+        vi.mocked(mockAgent.execute).mock.calls.length === 1
+          ? 'A hook stopped the agent: budget spent'
+          : 'Task completed after continuation',
+      );
+      vi.mocked(mockHookSystem.fireSubagentStopEvent)
+        .mockResolvedValueOnce(stopOutput('Keep going'))
+        .mockResolvedValueOnce(undefined as never);
+
+      const result = await runFg();
+
+      expect(mockHookSystem.fireSubagentStopEvent).toHaveBeenCalledTimes(1);
+      expect(mockAgent.execute).toHaveBeenCalledTimes(1);
+      expect(textOf(result)).toContain('terminate mode: HOOK_STOPPED');
+      expect(textOf(result)).toContain(
+        'A hook stopped the agent: budget spent',
+      );
     });
 
     it('uses the configured SubagentStop blocking cap', async () => {

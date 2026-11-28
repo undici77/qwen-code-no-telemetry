@@ -1,5 +1,6 @@
 package com.alibaba.qwen.code.managedagent.persistence;
 
+import com.alibaba.qwen.code.managedagent.contracts.persistence.ManagedSessionStoreModels;
 import com.alibaba.qwen.code.managedagent.contracts.sidequery.ManagedSideQueryModels.Prefix;
 import com.alibaba.qwen.code.managedagent.exception.ManagedAgentException;
 import com.alibaba.qwen.code.runtimebroker.schema.ManagedSchemaKeys;
@@ -8,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Objects;
@@ -30,22 +32,21 @@ final class SideQueryConversation {
     }
 
     static ObjectNode state(JdbcTemplate jdbc, String tenant, String session) {
-        String scope = scope(tenant, session);
-        var rows = jdbc.query("SELECT options_json FROM ma_session_record WHERE session_scope_key=?"
-                        + " AND record_key=? AND record_kind='CONVERSATION' FOR UPDATE",
-                (row, index) -> row.getString(1), scope, ManagedSchemaKeys.key(scope, DOMAIN));
+        var rows = jdbc.query("SELECT options_json FROM ma_session_record WHERE tenant_id=? AND session_id=?"
+                        + " AND domain=? AND record_id=? AND record_kind='CONVERSATION' FOR UPDATE",
+                (row, index) -> row.getString(1), tenant, session, DOMAIN, DOMAIN);
         if (rows.isEmpty()) {
             return JSON.createObjectNode();
         }
         try {
             return (ObjectNode) JSON.readTree(rows.getFirst());
-        } catch (java.io.IOException | ClassCastException error) {
+        } catch (IOException | ClassCastException error) {
             throw corrupt();
         }
     }
 
     static Prefix capture(JdbcTemplate jdbc, String tenant, String session,
-            long revision, long sequence, String digest) {
+            long revision, long sequence, String digest, JdbcJournalPacks packs) {
         ObjectNode state = state(jdbc, tenant, session);
         if (!state.has("mainInputBoundary")) {
             state.put("mainInputBoundary", admittedInputs(jdbc, tenant, session));
@@ -80,20 +81,30 @@ final class SideQueryConversation {
             long scannedBytes = 0;
             for (long after = projected; after < revision;) {
                 var rows = jdbc.query("SELECT journal_revision,record_bytes,record_digest,previous_commit_digest,"
-                                + "commit_digest FROM ma_session_journal_tx WHERE tenant_id=? AND session_id=?"
+                                + "commit_digest,byte_length FROM ma_session_journal_tx WHERE tenant_id=? AND session_id=?"
                                 + " AND journal_revision>? AND journal_revision<=? ORDER BY journal_revision LIMIT 32",
-                        (row, index) -> new Transaction(row.getLong(1), row.getBytes(2), row.getString(3),
-                                row.getString(4), row.getString(5)), tenant, session, after, revision);
+                        (row, index) -> {
+                            byte[] bytes = row.getBytes(2);
+                            if (bytes == null && packs != null) {
+                                bytes = packs.resolveBytes(tenant, session, row.getLong(1),
+                                        row.getString(3), row.getLong(6));
+                            }
+                            return new Transaction(row.getLong(1), bytes, row.getString(3),
+                                    row.getString(4), row.getString(5));
+                        }, tenant, session, after, revision);
                 if (rows.isEmpty()) {
                     throw corrupt();
                 }
                 for (var row : rows) {
+                    if (row.bytes() == null) {
+                        throw corrupt();
+                    }
                     scannedBytes += row.bytes().length;
-                    if (scannedBytes > com.alibaba.qwen.code.managedagent.contracts.persistence.ManagedSessionStoreModels.MAX_MODEL_REQUEST_BYTES) {
+                    if (scannedBytes > ManagedSessionStoreModels.MAX_MODEL_REQUEST_BYTES) {
                         throw corrupt();
                     }
                     if (row.revision() != nextRevision++ || !JournalStoreRows.sha256(row.bytes()).equals(row.digest())
-                            || !java.util.Objects.equals(previous, row.previous())) {
+                            || !Objects.equals(previous, row.previous())) {
                         throw corrupt();
                     }
                     previous = row.commit();
@@ -101,7 +112,7 @@ final class SideQueryConversation {
                         JsonNode event;
                         try {
                             event = JSON.readTree(line);
-                        } catch (java.io.IOException error) {
+                        } catch (IOException error) {
                             throw corrupt();
                         }
                         if (event == null) {
@@ -134,7 +145,7 @@ final class SideQueryConversation {
                     after = row.revision();
                 }
             }
-            if (!java.util.Objects.equals(previous, digest)) {
+            if (!Objects.equals(previous, digest)) {
                 throw corrupt();
             }
             state.put("journalRevision", revision);
@@ -151,22 +162,16 @@ final class SideQueryConversation {
     }
 
     private static void save(JdbcTemplate jdbc, String tenant, String session, ObjectNode state) {
-        String scope = scope(tenant, session);
-        String key = ManagedSchemaKeys.key(scope, DOMAIN);
         int updated = jdbc.update("UPDATE ma_session_record SET options_json=?, revision=revision+1"
-                + " WHERE session_scope_key=? AND record_key=? AND record_kind='CONVERSATION'",
-                state.toString(), scope, key);
+                + " WHERE tenant_id=? AND session_id=? AND domain=? AND record_id=? AND record_kind='CONVERSATION'",
+                state.toString(), tenant, session, DOMAIN, DOMAIN);
         if (updated == 0) {
             String workspace = jdbc.queryForObject("SELECT workspace_id FROM ma_session WHERE tenant_id=? AND session_id=?",
                     String.class, tenant, session);
-            jdbc.update("INSERT INTO ma_session_record (session_scope_key,record_key,tenant_id,session_id,workspace_id,domain,"
-                            + "record_id,revision,record_kind,options_json,gmt_create) VALUES (?,?,?,?,?,?,?,1,'CONVERSATION',?,?)",
-                    scope, key, tenant, session, workspace, DOMAIN, DOMAIN, state.toString(), ToolPublicationRetentionStore.now(jdbc));
+            jdbc.update("INSERT INTO ma_session_record (tenant_id,session_id,workspace_id,domain,"
+                            + "record_id,revision,record_kind,options_json,gmt_create) VALUES (?,?,?,?,?,1,'CONVERSATION',?,?)",
+                    tenant, session, workspace, DOMAIN, DOMAIN, state.toString(), ToolPublicationRetentionStore.now(jdbc));
         }
-    }
-
-    static String scope(String tenant, String session) {
-        return com.alibaba.qwen.code.managedagent.repository.ManagedSessionStore.sessionScopeKey(tenant, session);
     }
 
     private static long admittedInputs(JdbcTemplate jdbc, String tenant, String session) {
