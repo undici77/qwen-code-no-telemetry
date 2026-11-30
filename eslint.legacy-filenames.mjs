@@ -449,7 +449,6 @@ export const legacyFilenames = [
   'useMessageQueue',
   'useModelCommand',
   'useMouseEvents',
-  'usePhraseCycler',
   'usePreferredEditor',
   'useProviderSetupFlow',
   'useProviderUpdates',
