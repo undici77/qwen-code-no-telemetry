@@ -139,7 +139,7 @@ Any of these can delay a state update that other code depends on, even with all 
 
 ### The fix pattern (already applied — keep it on every merge)
 
-The display-clear notification must fire **at the commit point**, not after the (potentially long) completion callback. In `packages/core/src/core/coreToolScheduler.ts`, `checkAndNotifyCompletion()` must call `notifyToolCallsUpdate()` right after `this.toolCalls = []` and **before** `await this.onAllToolCallsComplete(...)` (the `finally` block re-notifies afterwards to report any calls the continuation scheduled). If a merge removes or reorders this early notify, restore it.
+The display-clear notification must fire **at the commit point**, not after the (potentially long) completion callback. In `packages/core/src/core/coreToolScheduler.ts`, `checkAndNotifyCompletion()` (whose body lives in `finalizeCompletedToolCalls()` since v0.29.2) must call `notifyToolCallsUpdate()` right after `this.toolCalls = []` and **before** `await this.onAllToolCallsComplete(...)` (the `finally` block re-notifies afterwards to report any calls the continuation scheduled). If a merge removes or reorders this early notify, restore it.
 
 ### Verification checklist after every merge
 
@@ -150,7 +150,7 @@ grep -n "submitQuery(responsesToSend, SendMessageType.ToolResult" packages/cli/s
 # 2. The early display-clear notify must exist in the core scheduler:
 grep -n "notifyToolCallsUpdate()" packages/core/src/core/coreToolScheduler.ts
 #    It must appear BOTH right after `this.toolCalls = [];` in
-#    checkAndNotifyCompletion AND in the finally block (2+ occurrences).
+#    finalizeCompletedToolCalls AND in the finally block (2+ occurrences).
 # 3. Regression test must exist:
 grep -n "clears the live tool-call view before a slow completion callback" packages/core/src/core/coreToolScheduler.test.ts
 ```

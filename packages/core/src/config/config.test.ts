@@ -48,11 +48,13 @@ import {
   type AgentLoopSurface,
 } from './agent-loop-rollout.js';
 import { GOAL_DEFAULT_TOKEN_BUDGET } from '../goals/goal-protocol.js';
+import { getModelPreferenceKey } from '../models/model-preferences.js';
 
 /** The surfaces the kernel is on for when nothing sets it. */
 const KERNEL_BY_DEFAULT: ReadonlySet<AgentLoopSurface> = new Set([
   'headless',
   'ink',
+  'agent-core',
 ]);
 
 /** The surfaces the shared loop is on for when nothing sets it. */
@@ -6118,6 +6120,17 @@ describe('Server Config (config.ts)', () => {
   });
 
   describe('initialize', () => {
+    it('loads extensions once during startup', async () => {
+      const config = makeConfig({ overrideExtensions: undefined });
+      const refreshExtensions = vi
+        .spyOn(config.getExtensionManager(), 'refreshCache')
+        .mockResolvedValue(undefined);
+
+      await config.initialize(SKIP_LLM_INIT);
+
+      expect(refreshExtensions).toHaveBeenCalledTimes(1);
+    });
+
     // [no-telemetry fork] §1 pins usageStatisticsEnabled to false and §17
     // replaces upstream's automatic models.dev fetch with an explicit opt-in, so
     // the env flag is the only way in and modelCatalogRefreshEnabled stays the
@@ -7539,7 +7552,7 @@ describe('Server Config (config.ts)', () => {
       });
       afterEach(() => vi.unstubAllEnvs());
 
-      it('defaults to on for headless and the Ink TUI and off for every other surface', () => {
+      it('defaults to on for headless, the Ink TUI and AgentCore and off for every other surface', () => {
         for (const surface of AGENT_LOOP_SURFACES) {
           expect(makeConfig().isEventBusAgentLoopEnabled(surface)).toBe(
             KERNEL_BY_DEFAULT.has(surface),
@@ -7547,7 +7560,7 @@ describe('Server Config (config.ts)', () => {
         }
       });
 
-      it.each(['headless', 'ink'] as const)(
+      it.each([...KERNEL_BY_DEFAULT])(
         'keeps %s on the procedural path when the setting is false',
         (surface) => {
           expect(
@@ -7558,7 +7571,7 @@ describe('Server Config (config.ts)', () => {
         },
       );
 
-      it.each(['headless', 'ink'] as const)(
+      it.each([...KERNEL_BY_DEFAULT])(
         'keeps %s on the procedural path when the environment turns it off',
         (surface) => {
           vi.stubEnv('QWEN_CODE_ENABLE_EVENT_BUS_AGENT_LOOP', `${surface}=0`);
@@ -7778,7 +7791,7 @@ describe('Server Config (config.ts)', () => {
       });
       afterEach(() => vi.unstubAllEnvs());
 
-      it('defaults to the kernel for headless and the Ink TUI, shared for ACP, OpenTUI and AgentCore, and legacy elsewhere', () => {
+      it('defaults to the kernel for headless, the Ink TUI and AgentCore, shared for ACP and OpenTUI, and legacy elsewhere', () => {
         for (const surface of AGENT_LOOP_SURFACES) {
           expect(makeConfig().getAgentLoopPath(surface)).toBe(
             KERNEL_BY_DEFAULT.has(surface)
@@ -7792,7 +7805,10 @@ describe('Server Config (config.ts)', () => {
 
       it('is shared when unified is on and the kernel is off', () => {
         expect(
-          makeConfig({ unifiedAgentLoopEnabled: true }).getAgentLoopPath('acp'),
+          makeConfig({
+            unifiedAgentLoopEnabled: true,
+            eventBusAgentLoopEnabled: false,
+          }).getAgentLoopPath('acp'),
         ).toBe('shared');
       });
 
@@ -7818,16 +7834,17 @@ describe('Server Config (config.ts)', () => {
       });
 
       it('follows the env overrides that drive the switches', () => {
-        // Name surfaces whose defaults are off, so each env override shows.
+        // Hosted's shared loop is off by default and the setting turns the
+        // kernel off, so each env override shows.
         vi.stubEnv('QWEN_CODE_ENABLE_UNIFIED_AGENT_LOOP', 'hosted');
         vi.stubEnv('QWEN_CODE_ENABLE_EVENT_BUS_AGENT_LOOP', 'acp');
-        const config = makeConfig();
+        const config = makeConfig({ eventBusAgentLoopEnabled: false });
         expect(config.getAgentLoopPath('acp')).toBe('kernel');
         expect(config.getAgentLoopPath('hosted')).toBe('shared');
         expect(config.getAgentLoopPath('opentui')).toBe('shared');
       });
 
-      it.each(['headless', 'ink'] as const)(
+      it.each([...KERNEL_BY_DEFAULT])(
         'keeps %s on the shared loop when the kernel is turned off',
         (surface) => {
           vi.stubEnv('QWEN_CODE_ENABLE_EVENT_BUS_AGENT_LOOP', `${surface}=0`);
@@ -8956,6 +8973,97 @@ describe('Server Config (config.ts)', () => {
     expect(proxied.getContentGeneratorConfig().baseUrl).toBe(proxy);
     expect(proxied.getModelPreferenceKey()).not.toBe(firstKey);
     expect(proxied.getReasoningEffort()).toBe('low');
+  });
+
+  it('updates workspace model preferences without taking over command writes', async () => {
+    const authType = AuthType.USE_OPENAI;
+    const model = 'workspace-chat';
+    const baseUrl = 'https://workspace.example.com/v1';
+    const key = getModelPreferenceKey(authType, model, baseUrl);
+    const config = makeConfig({
+      authType,
+      model,
+      workspaceModelPreferences: true,
+      modelPreferences: {},
+      initialModelRegistryBaseUrl: baseUrl,
+      modelProvidersConfig: { openai: [route(model, baseUrl, 'API_KEY_A')] },
+    });
+    vi.mocked(resolveContentGeneratorConfigWithSources).mockImplementation(
+      (_config, selectedAuth, generationConfig, sources) => ({
+        config: {
+          ...generationConfig,
+          authType: selectedAuth,
+          model,
+          apiKey: 'test-key',
+          contextWindowSize: 200_000,
+        },
+        sources: { ...sources },
+      }),
+    );
+    stubContentGenerator();
+    await config.refreshAuth(authType);
+    expect(config.getModelPreferenceKey()).toBeUndefined();
+
+    config.setWorkspaceModelPreferences(
+      {
+        [key]: {
+          contextWindow: 128_000,
+          reasoning: { enabled: true, effort: 'high' },
+        },
+      },
+      undefined,
+    );
+    expect(config.getModel()).toBe(model);
+    expect(config.getContentGeneratorConfig().contextWindowSize).toBe(128_000);
+    expect(config.getReasoningEffort()).toBe('high');
+
+    config.setWorkspaceModelPreferences(
+      { [key]: { reasoning: { enabled: false, effort: 'high' } } },
+      undefined,
+    );
+    expect(config.getContentGeneratorConfig().reasoning).toBe(false);
+    config.setWorkspaceModelPreferences(
+      { [key]: { reasoning: { enabled: true, effort: 'high' } } },
+      undefined,
+    );
+    expect(config.getReasoningEffort()).toBe('high');
+
+    config.setReasoningEffort('low');
+    config.setWorkspaceModelPreferences(
+      { [key]: { contextWindow: 100_000, reasoning: { enabled: false } } },
+      undefined,
+      true,
+    );
+    expect(config.getReasoningEffort()).toBe('low');
+    expect(config.getContentGeneratorConfig().contextWindowSize).toBe(100_000);
+
+    config.setWorkspaceModelPreferences({}, undefined);
+    expect(config.getContentGeneratorConfig().reasoning).toBeUndefined();
+    expect(config.getContentGeneratorConfig().contextWindowSize).toBe(200_000);
+  });
+
+  it('uses the model default effort when explicitly enabling default-off GPT thinking', async () => {
+    const authType = AuthType.USE_OPENAI;
+    const model = 'gpt-5.4';
+    const baseUrl = 'https://workspace.example.com/v1';
+    const key = getModelPreferenceKey(authType, model, baseUrl);
+    const config = makeConfig({
+      authType,
+      model,
+      workspaceModelPreferences: true,
+      modelPreferences: { [key]: { reasoning: { enabled: true } } },
+      initialModelRegistryBaseUrl: baseUrl,
+      modelProvidersConfig: { openai: [route(model, baseUrl, 'API_KEY_A')] },
+    });
+    stubContentGenerator();
+
+    await config.refreshAuth(authType);
+
+    expect(config.getContentGeneratorConfig().reasoning).toEqual({
+      effort: 'medium',
+    });
+    config.setWorkspaceModelPreferences({}, undefined);
+    expect(config.getContentGeneratorConfig().reasoning).toBeUndefined();
   });
 
   describe('model switching optimization (QWEN_OAUTH)', () => {

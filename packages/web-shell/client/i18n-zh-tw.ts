@@ -1149,6 +1149,9 @@ export const ZH_TW: Record<string, MessageValue> = {
   'composerMobile.advancedMode': '切換至高階模式',
   'composerMobile.simpleMode': '切換至簡潔模式',
   'composerMobile.hideKeyboard': '收起鍵盤',
+  'composerMobile.collapseComposer': '收起輸入框',
+  'composerMobile.expandComposer': '展開輸入框',
+  'composerMobile.expandComposerWithDraft': '展開輸入框（有未傳送草稿）',
   'composerMobile.done': '完成',
   'composerMobile.photos': '照片',
   'composerMobile.camera': '拍照',
@@ -2142,7 +2145,7 @@ export const ZH_TW: Record<string, MessageValue> = {
   'autofixPr.dialog.openWatch': '檢視監視',
   'autofixPr.dialog.alreadyWatched': '該拉取請求已有正在執行的監視。',
   'autofixPr.error.workspaceUnavailable': '所選工作區不可用或未受信任。',
-  'autofixPr.menu.start': (v) => `自動修復 PR #${v?.number ?? ''}`,
+  'autofixPr.menu.start': (v) => `在本會話中自動修復 PR #${v?.number ?? ''}`,
   'autofixPr.menu.resume': (v) => `恢復監視 PR #${v?.number ?? ''}`,
   'autofixPr.menu.openWatch': (v) =>
     `檢視 PR #${v?.number ?? ''} 監視（${v?.status ?? ''}）`,
@@ -2713,6 +2716,11 @@ export const ZH_TW: Record<string, MessageValue> = {
   'sidebar.selectedSessions': (v) => `已選擇 ${v?.count ?? 0} 個對話`,
   'sidebar.unpin': '取消置頂',
   'sidebar.sessionGroup': '分組',
+  'sidebar.moveToWorkspace': '移動到 workspace…',
+  'sidebar.moveToWorkspaceHint':
+    '對話會在所選 workspace 中繼續，工具也在那裡執行；會話會離開目前 workspace 的分組。',
+  'sidebar.moveToWorkspaceFailed': '無法移動會話',
+  'sidebar.moveRunningDisabled': '請等會話執行結束後再移動',
   'sidebar.groupFilter': '會話分組',
   'sidebar.groupAll': '全部',
   'sidebar.groupPinned': '已置頂',
@@ -2818,6 +2826,13 @@ export const ZH_TW: Record<string, MessageValue> = {
   'background.processing': (v) => `正在處理 ${v?.label ?? ''} 結果`,
   'background.source': '來源',
   'background.pending': '等待處理',
+  'background.rounds.shell': (v) => `${v?.count ?? 0} 輪後臺 Shell 任務`,
+  'background.rounds.monitor': (v) => `${v?.count ?? 0} 輪後臺監視任務`,
+  'background.rounds.agent': (v) => `${v?.count ?? 0} 輪後臺智慧體任務`,
+  'background.rounds.workflow': (v) => `${v?.count ?? 0} 輪後臺工作流任務`,
+  'background.rounds.generic': (v) => `${v?.count ?? 0} 輪後臺任務`,
+  'background.rounds.expand': '展開後臺輪次',
+  'background.rounds.collapse': '摺疊後臺輪次',
   'system.taskCompleted': '後臺任務執行完成',
   'system.taskFailed': '後臺任務執行失敗',
   'system.taskCancelled': '後臺任務已取消',
@@ -2945,7 +2960,7 @@ export const ZH_TW: Record<string, MessageValue> = {
   'slash.category.system': '系統',
   'language.changed': (v) => `UI 語言已切換為 ${v?.language ?? ''}`,
   'language.current': (v) => `當前 UI 語言：${v?.language ?? ''}`,
-  'language.invalid': '語言無效。可用值：en, zh-CN, zh-TW, ru',
+  'language.invalid': '語言無效。可用值：en, zh-CN, zh-TW, ru, ar',
   'language.options': '可用選項：',
   'language.set': '設定 UI 語言',
   'language.outputBusy': '工作階段忙碌時無法修改輸出語言，請在閒置後重試。',
@@ -2953,13 +2968,30 @@ export const ZH_TW: Record<string, MessageValue> = {
     'Goal 正在佔用會話或狀態仍在載入，暫時無法修改輸出語言。',
   'language.refreshFailed': 'UI 語言已儲存，但未能完全生效。',
   'language.usage':
-    '用法：/language ui [en|zh-CN|zh-TW|ru] [--project|--global] | output <language>',
+    '用法：/language ui [en|zh-CN|zh-TW|ru|ar] [--project|--global] | output <language>',
   'localCommand.noSession':
     '當前還沒有會話。請先傳送第一條訊息，再使用這個命令。',
   'localCommand.diffNoWorkspace': '當前還沒有可用於檢視變更的工作區。',
   'localCommand.logNoWorkspace': '當前還沒有可用於檢視歷史的工作區。',
   'localCommand.prsNoWorkspace': '當前還沒有可用於檢視拉取請求的工作區。',
   'localCommand.prsUnsupported': '當前 daemon 不支援檢視拉取請求。',
+  'prCommand.usage': '用法：/pr <編號 | url>',
+  'prCommand.noneBound': '本會話尚未綁定 PR。',
+  'prCommand.boundList': (v) => `已綁定 PR：${v?.list ?? ''}`,
+  'prCommand.invalidRef': '無效的 PR 引用。用法：/pr <編號 | url>',
+  'prCommand.resolveFailed': (v) =>
+    `無法透過 gh 解析 PR #${v?.number ?? ''}。請改用完整 PR URL。`,
+  'prCommand.ghUnavailable':
+    'GitHub CLI (gh) 不可用或逾時。請改用完整 PR URL 直接綁定。',
+  'prCommand.bound': (v) =>
+    `已將 PR #${v?.number ?? ''} 綁定到本會話：${v?.url ?? ''}`,
+  'prCommand.alreadyBound': (v) =>
+    `PR #${v?.number ?? ''} 已綁定到本會話：${v?.url ?? ''}`,
+  'prCommand.bindFailed': (v) => `綁定 PR #${v?.number ?? ''} 失敗。`,
+  'prCommand.bindFailedWithMessage': (v) =>
+    `綁定 PR #${v?.number ?? ''} 失敗：${v?.message ?? ''}`,
+  'prCommand.readFailed': '無法讀取本會話的 PR 綁定。',
+  'prCommand.attachmentsUnsupported': '使用 /pr 前請先移除附件。',
   'local.agents': '管理智慧體',
   'local.bug': '提交錯誤報告',
   'local.compress': '將上下文壓縮為摘要',
@@ -3876,46 +3908,76 @@ export const ZH_TW: Record<string, MessageValue> = {
   'contextUsage.unavailable': '當前會話無法讀取上下文使用情況。',
   'contextUsage.unknown': '當前會話尚無已觀測的上下文佔用資料。',
   'tokenUsage.total': '總 Token',
-  'tokenUsage.shareTooltip': (v) => `Token 佔比：${v?.percent ?? '0.0'}%`,
   'tokenUsage.avgLatency': '平均延遲',
   'tokenUsage.firstToken': '首 token',
   'tokenUsage.generation': '生成',
   'tokenUsage.outputSpeed': '輸出速度',
   'tokenUsage.tokensPerSecond': (v) => `${v?.rate ?? ''} tok/s`,
-  'tokenUsage.valueWithRate': (v) =>
-    `${v?.count ?? 0}（${v?.percent ?? '0.0'}%）`,
-  'tokenUsage.cached': '快取',
   'tokenUsage.cachedDetail': (v) =>
     `快取：${v?.count ?? 0}（${v?.percent ?? '0.0'}%）`,
-  'tokenUsage.thoughtsDetail': (v) => `思考：${v?.count ?? 0}`,
   'tokenUsage.input': '輸入',
   'tokenUsage.inputWithCacheRate': (v) =>
     `${v?.count ?? 0}（快取率：${v?.percent ?? '0.0'}%）`,
-  'tokenUsage.loadError': 'Token 消耗載入失敗。',
+  'tokenUsage.loadError': '用量載入失敗。',
   'tokenUsage.models': '按模型',
   'tokenUsage.noData': '本會話還沒有 API 呼叫。',
-  'tokenUsage.noTools': '本會話還沒有工具呼叫。',
-  'tokenUsage.open': '會話 Token 消耗',
+  'tokenUsage.open': '會話用量與耗時',
   'tokenUsage.output': '總輸出',
   'tokenUsage.refresh': '重新整理',
-  'tokenUsage.requests': '請求',
   'tokenUsage.retry': '重試',
   'tokenUsage.agents': '按agent',
   'tokenUsage.mainAgent': '主Agent',
   'tokenUsage.thoughts': '思考',
-  'tokenUsage.title': 'Token 消耗',
-  'tokenUsage.toolRow': (v) =>
-    `${v?.count ?? 0} 次 · 成功率 ${v?.rate ?? 0}% · ${v?.duration ?? ''}`,
-  'tokenUsage.tools': '工具',
+  'tokenUsage.title': '用量與耗時',
   'tokenUsage.updatedAt': (v) => `更新於 ${v?.time ?? ''}`,
-  'tokenUsage.successRate': '成功率',
-  'tokenUsage.successRateHint': '未報錯的 API 呼叫佔比，每次重試單獨計數。',
   'tokenUsage.successDetail': (v) =>
     String(v?.failed ?? '0') === '0'
       ? `${v?.requests ?? 0} 次請求全部成功`
       : `${v?.requests ?? 0} 次請求中 ${v?.failed} 次失敗`,
-  'tokenUsage.firstTokenDetail': (v) => `首 token 平均 ${v?.duration ?? ''}`,
-  'tokenUsage.modelSharesLabel': '各模型 Token 佔比',
+  'tokenUsage.totalTime': '累計耗時',
+  'tokenUsage.attributedTime': '已歸類耗時',
+  'tokenUsage.tokens': 'Token',
+  'tokenUsage.inputTotal': (v) => `輸入：${v?.count ?? 0}`,
+  'tokenUsage.time': '耗時',
+  'tokenUsage.performance': '模型',
+  'tokenUsage.timeTotal': (v) => `累計 ${v?.duration ?? ''}`,
+  'tokenUsage.attributedTimeTotal': (v) => `已歸類 ${v?.duration ?? ''}`,
+  'tokenUsage.tokenComposition': (v) =>
+    `輸入 ${v?.input ?? 0}（快取率 ${v?.percent ?? '0.0'}%） · 輸出 ${v?.output ?? 0}`,
+  'tokenUsage.uncachedDetail': (v) => `未命中輸入：${v?.count ?? 0}`,
+  'tokenUsage.outputDetail': (v) =>
+    `輸出：${v?.count ?? 0}（思考 ${v?.thoughts ?? 0}）`,
+  'tokenUsage.rowCacheRate': (v) => `快取 ${v?.percent ?? '0.0'}%`,
+  'tokenUsage.timeComposition': (v) =>
+    `API ${v?.api ?? '0.0'}% · 工具 ${v?.tools ?? '0.0'}%`,
+  'tokenUsage.apiTime': (v) =>
+    `API ${v?.duration ?? ''} · ${v?.percent ?? '0.0'}%`,
+  'tokenUsage.toolTime': (v) =>
+    `工具 ${v?.duration ?? ''} · ${v?.percent ?? '0.0'}%`,
+  'tokenUsage.apiRequests': (v) => `API · ${v?.count ?? 0} 次`,
+  'tokenUsage.calls': (v) => `${v?.count ?? 0} 次`,
+  'tokenUsage.unsuccessfulCount': (v) => `${v?.count ?? 0} 次未成功`,
+  'tokenUsage.toolDetail': (v) =>
+    `${v?.name ?? ''} · 平均 ${v?.duration ?? ''} · 成功 ${v?.success ?? 0}/${v?.count ?? 0}`,
+  'tokenUsage.fullToolDetail': (v) =>
+    `${v?.name ?? ''} · 全程平均 ${v?.duration ?? ''} · 成功 ${v?.success ?? 0}/${v?.count ?? 0}`,
+  'tokenUsage.showMore': (v) =>
+    `顯示其餘 ${v?.count ?? 0} 項 · ${v?.duration ?? ''}`,
+  'tokenUsage.showFewer': '收起',
+  'tokenUsage.approvalTimeNote': '工具耗時包含等待核准的時間。',
+  'tokenUsage.excludedTime': '未計入的工具耗時',
+  'tokenUsage.overlapTime': (v) => `重疊：${v?.duration ?? ''}`,
+  'tokenUsage.unallocatedTime': (v) => `未歸類：${v?.duration ?? ''}`,
+  'tokenUsage.overlapTimeNote': '重疊耗時也記錄在巢狀工具呼叫或 API 請求中。',
+  'tokenUsage.unallocatedTimeNote':
+    '未歸類耗時可能包含已計入其他項目的工作，也可能包含累計耗時中沒有記錄的工作。',
+  'tokenUsage.cached': '快取',
+  'tokenUsage.speedDetails': '速度趨勢',
+  'tokenUsage.cacheHit': '快取命中',
+  'tokenUsage.modelCount': (v) => `${v?.count ?? 0} 個`,
+  'tokenUsage.tools': '工具',
+  'tokenUsage.toolAverage': (v) => `平均 ${v?.duration ?? ''}`,
+  'tokenUsage.timedRequests': (v) => `${v?.count ?? 0} 次計時請求`,
   'tokenUsage.trendTitle': '速度趨勢',
   'tokenUsage.trendSeconds': '秒',
   'tokenUsage.trendFailed': '失敗',
@@ -3932,7 +3994,7 @@ export const ZH_TW: Record<string, MessageValue> = {
   'tokenUsage.speedSpread': (v) =>
     `p50 ${v?.p50 ?? ''} · p10–p90 ${v?.p10 ?? ''}–${v?.p90 ?? ''} tok/s`,
   'tokenUsage.failuresByKind': (v) => `失敗：${v?.kinds ?? ''}`,
-  'tokenUsage.unavailable': '當前會話無法讀取 Token 消耗。',
+  'tokenUsage.unavailable': '當前會話無法讀取用量。',
   'tokenUsage.bar.turns': (v) => `${v?.count ?? 0} 輪`,
   'tokenUsage.bar.tokens': (v) => `${v?.count ?? 0} tok`,
   'tokenUsage.bar.cacheHit': (v) => `快取命中 ${v?.percent ?? 0}%`,
@@ -5436,6 +5498,8 @@ export const ZH_TW: Record<string, MessageValue> = {
   'mcpApp.generatedUi.reopenNotice':
     '重新開啟將從原始內容開始，此前互動不會恢復。請先檢查原會話：已傳送的分析不會撤銷，也不會自動重發。',
   'mcpApp.generatedUi.unavailable': '此會話未開啟互動檢視，僅顯示摘要。',
+  'mcpApp.generatedUi.replaced': '此檢視已被新版本取代。',
+  'mcpApp.generatedUi.goToNewer': '前往新版本',
   'mcpApp.generatedUi.title': '互動檢視',
   'mcpApp.generatedUi.contextTag': ({ title } = {}) => `互動檢視參數：${title}`,
   'mcpApp.generatedUi.loading': '正在載入互動檢視…',
@@ -5882,7 +5946,33 @@ export const ZH_TW: Record<string, MessageValue> = {
   'settings.description.experimental.generatedUi':
     '在 Web Shell 等受支援的本地會話中，用內建 Generated UI 展示互動檢視。預設開啟。重新建立所屬會話後生效。',
 
-  'settings.models.editWindow': '配置視窗大小',
+  'settings.models.editWindow': '供應商視窗上限',
+  'settings.modelPreferences.title': '模型預設設定',
+  'settings.modelPreferences.name': '模型名稱',
+  'settings.modelPreferences.contextWindow': '上下文視窗',
+  'settings.modelPreferences.tokens': 'tokens',
+  'settings.modelPreferences.limit': (v) => `上限 ${v?.tokens ?? ''}`,
+  'settings.modelPreferences.invalidWindow': (v) =>
+    `請輸入 1 至 ${v?.tokens ?? ''} 之間的整數。`,
+  'settings.modelPreferences.alwaysOn': '一律開啟',
+  'settings.modelPreferences.providerDefault': '模型預設',
+  'settings.modelPreferences.providerSettings': '供應商設定',
+  'settings.modelPreferences.inherit': '恢復繼承',
+  'settings.modelPreferences.source.model': '模型預設',
+  'settings.modelPreferences.source.system': '管理政策',
+  'settings.modelPreferences.source.user': '使用者設定',
+  'settings.modelPreferences.source.workspace': '工作區設定',
+  'settings.modelPreferences.appliesNextTurn':
+    '這些設定從下一輪起對所有跟隨預設值的任務生效，包括既有任務。',
+  'settings.modelPreferences.save': '儲存設定',
+  'settings.modelPreferences.saveFailed': '無法儲存模型偏好',
+  'settings.modelPreferences.retry': '重試',
+  'settings.modelPreferences.catalogChanged':
+    '模型清單已變更，請重新載入模型並檢查你的修改。',
+  'settings.modelPreferences.reload': '重新載入模型',
+  'settings.modelPreferences.unavailableModel': (v) =>
+    `${v?.model ?? ''} 已無法使用。請放棄對該模型的修改後繼續。`,
+  'settings.modelPreferences.discardEdits': '放棄修改',
   'settings.models.windowHint':
     '留空根據模型 ID 自動推斷。已有會話需重啟後使用新視窗大小。',
   'settings.models.windowSaved': '已儲存，重啟已有會話後生效。',
@@ -6084,6 +6174,15 @@ export const ZH_TW: Record<string, MessageValue> = {
   'settings.label.ui.showResponseTokensPerSecond': '顯示回覆 Tokens/秒',
   'settings.description.ui.showResponseTokensPerSecond':
     '模型流式輸出時，在回覆 token 計數旁顯示實時的 tokens/秒估值。下個會話生效。',
+  'settings.label.ui.sidebar.showPrWatches': '顯示 PR 監視入口',
+  'settings.description.ui.sidebar.showPrWatches':
+    '在 Web Shell 側欄列出 PR 監視入口。關閉只隱藏按鈕——監視繼續執行，/autofix-pr 仍可開啟該頁面。',
+  'settings.label.ui.sidebar.showGoals': '顯示目標入口',
+  'settings.description.ui.sidebar.showGoals':
+    '在 Web Shell 側欄列出目標入口。關閉只隱藏按鈕——目標繼續執行，/goal 仍可開啟該頁面。',
+  'settings.label.ui.sidebar.showArtifacts': '顯示產物入口',
+  'settings.description.ui.sidebar.showArtifacts':
+    '在 Web Shell 側欄列出產物入口。關閉只隱藏工作區產物庫按鈕——會話自身的產物面板不受影響。',
   'settings.label.ui.showToolCallDetails': '顯示工具呼叫詳情',
   'settings.description.ui.showToolCallDetails':
     '內聯顯示工具的參數和結果。關閉後普通工具呼叫渲染為單行摘要；在虛擬化歷史中點選摘要或按 Ctrl+O 可展開詳情。審批提示、使用者主動發起的 shell 命令和獲得焦點的互動式 shell 保持展開。',
@@ -6204,7 +6303,7 @@ export const ZH_TW: Record<string, MessageValue> = {
     '讓會話執行在共享的 agent loop 上。未設定時，每個入口使用自己的預設值：headless 會話（`-p` 與 stream-json）、ACP 會話（Zed、VS Code、Web Shell、channel）、Ink TUI、OpenTUI 和子代理執行在共享 loop 上，Hosted Harness 仍使用自己的 loop（在該入口上屬實驗性）。設為 `true` 時它們都執行在共享 loop 上（Hosted Harness 的模型輪執行在它上面，同時保留其 journal 化工具派發），設為 `false` 時它們都用各自的 loop，headless、ACP 會話、兩個 TUI 和子代理也是。QWEN_CODE_ENABLE_UNIFIED_AGENT_LOOP 環境變數按入口覆蓋此設定：`1` 開啟所有入口，`0` 關閉所有入口，逗號分隔的列表（如 `headless,acp=0`）強制指定入口（headless、acp、ink、opentui、agent-core、speculation、hosted）。裸 `1`/`0` 只作為整值識別，不在列表內生效；列表未點名的入口回退到此設定。專案級 `.env` 或 `settings.env` 無法設定該變數。',
   'settings.label.experimental.eventBusAgentLoop': '事件匯流排 Agent Loop',
   'settings.description.experimental.eventBusAgentLoop':
-    '讓共享 agent loop 執行在事件匯流排架構上。對執行在共享 agent loop 上的入口生效：預設是 headless 會話（`-p` 與 stream-json）、ACP 會話（Zed、VS Code、Web Shell、channel）、Ink TUI、OpenTUI 和子代理；其他 surface 保留現有的 loop 內部實現。未設定時，headless 會話和 Ink TUI 執行在核心上，其他執行共享 loop 的入口使用過程式路徑。設為 `true` 時使用核心，設為 `false` 時使用過程式路徑，headless 和 Ink TUI 也可切回。QWEN_CODE_ENABLE_EVENT_BUS_AGENT_LOOP 環境變數覆蓋此設定：`1` 開啟，`0` 關閉，逗號分隔的列表（如 `headless=0`）強制指定入口（headless、acp、ink、opentui、agent-core；`speculation` 為保留名）。今天只有這些已接線的入口生效；裸 `1`/`0` 只作為整值識別，不在列表內生效，列表未點名的入口回退到此設定。專案級 `.env` 或 `settings.env` 無法設定該變數。',
+    '讓共享 agent loop 執行在事件匯流排架構上。對執行在共享 agent loop 上的入口生效：預設是 headless 會話（`-p` 與 stream-json）、ACP 會話（Zed、VS Code、Web Shell、channel）、Ink TUI、OpenTUI 和子代理；其他 surface 保留現有的 loop 內部實現。未設定時，headless 會話、Ink TUI 和子代理執行在核心上，其他執行共享 loop 的入口使用過程式路徑。設為 `true` 時使用核心，設為 `false` 時使用過程式路徑，headless、Ink TUI 和子代理也可切回。QWEN_CODE_ENABLE_EVENT_BUS_AGENT_LOOP 環境變數覆蓋此設定：`1` 開啟，`0` 關閉，逗號分隔的列表（如 `headless=0`）強制指定入口（headless、acp、ink、opentui、agent-core；`speculation` 為保留名）。今天只有這些已接線的入口生效；裸 `1`/`0` 只作為整值識別，不在列表內生效，列表未點名的入口回退到此設定。專案級 `.env` 或 `settings.env` 無法設定該變數。',
   'settings.label.experimental.modelAvailabilityTracking': '模型可用性台賬',
   'settings.description.experimental.modelAvailabilityTracking':
     '在會話內跨請求記住模型健康狀態（實驗性）。當某個 fallback 模型在容量錯誤（429/503/529）上耗盡重試後，模型 fallback 鏈在本輪剩餘請求中跳過它，並在下一輪重新探測一次；顯式重試也會重新探測被跳過的模型。primary 模型仍每個請求都會被嘗試。永久配額耗盡仍快速失敗，不視為瞬時容量跳過。關閉時 fallback 鏈行為與之前完全一致。',

@@ -3773,6 +3773,40 @@ describe('useComposerCore tags', () => {
     expect(latest!.composerTags).toEqual([draftTag]);
   });
 
+  it('restores draft top tags after ArrowDown exits shell history', async () => {
+    const commandText = 'echo previous';
+    const draftText = 'git status';
+    const draftTag = {
+      id: 'file:draft.txt',
+      value: 'draft.txt',
+      serialized: '@draft.txt',
+    };
+    await mount();
+    act(() => latest!.setShellMode(true));
+    act(() => {
+      latest!.setText(commandText);
+      latest!.submitText();
+      latest!.setText(draftText);
+      latest!.addTags([draftTag]);
+    });
+
+    const editor = container!.querySelector('.cm-content')!;
+    const press = (key: 'ArrowUp' | 'ArrowDown') =>
+      act(() => {
+        editor.dispatchEvent(
+          new KeyboardEvent('keydown', { key, code: key, bubbles: true }),
+        );
+      });
+
+    press('ArrowUp');
+    expect(latest!.getText()).toBe(commandText);
+    expect(latest!.composerTags).toEqual([]);
+
+    press('ArrowDown');
+    expect(latest!.getText()).toBe(draftText);
+    expect(latest!.composerTags).toEqual([draftTag]);
+  });
+
   it('does not restore old draft tags after paging from a panel recall', async () => {
     await mount();
     act(() => {
@@ -3789,6 +3823,88 @@ describe('useComposerCore tags', () => {
     act(() => pressHistoryKey('ArrowDown'));
     expect(latest!.getText()).toBe('selected prompt');
     expect(latest!.composerTags).toEqual([]);
+  });
+
+  it.each(['edit', 'run'] as const)(
+    'discards the shell draft tags when using the history panel to %s a command',
+    async (action) => {
+      localStorage.setItem(
+        'qwen-web-shell-command-history',
+        JSON.stringify(['echo selected', 'echo recent']),
+      );
+      const { onSubmit } = await mount();
+      act(() => latest!.setShellMode(true));
+      act(() => {
+        latest!.setText('echo draft');
+        latest!.addTags([
+          {
+            id: 'file:draft.txt',
+            value: 'draft.txt',
+            serialized: '@draft.txt',
+          },
+        ]);
+      });
+      act(() => pressHistoryKey('ArrowUp'));
+      expect(latest!.getText()).toBe('echo recent');
+      expect(latest!.composerTags).toEqual([]);
+
+      if (action === 'edit') {
+        act(() => latest!.searchState.restoreSearchMatch!('echo selected'));
+      } else {
+        act(() => latest!.searchState.submitSearchMatch('echo selected'));
+        expect(onSubmit).toHaveBeenCalledWith(
+          '!echo selected',
+          undefined,
+          undefined,
+        );
+      }
+      const panelDraft = action === 'edit' ? 'echo selected' : '';
+      expect(latest!.getText()).toBe(panelDraft);
+      act(() => pressHistoryKey('ArrowUp'));
+      expect(latest!.getText()).toBe(
+        action === 'edit' ? 'echo recent' : 'echo selected',
+      );
+      act(() => pressHistoryKey('ArrowDown'));
+      expect(latest!.getText()).toBe(panelDraft);
+      expect(latest!.composerTags).toEqual([]);
+    },
+  );
+
+  it('keeps shell draft tags with shell history when switching to prompt history', async () => {
+    localStorage.setItem(
+      'qwen-web-shell-command-history',
+      JSON.stringify(['echo recent']),
+    );
+    localStorage.setItem(
+      'qwen-web-shell-history',
+      JSON.stringify(['previous prompt']),
+    );
+    await mount();
+    const draftTag = {
+      id: 'file:draft.txt',
+      value: 'draft.txt',
+      serialized: '@draft.txt',
+    };
+    act(() => latest!.setShellMode(true));
+    act(() => {
+      latest!.setText('echo draft');
+      latest!.addTags([draftTag]);
+    });
+    act(() => pressHistoryKey('ArrowUp'));
+    expect(latest!.getText()).toBe('echo recent');
+    expect(latest!.composerTags).toEqual([]);
+
+    act(() => latest!.setShellMode(false));
+    act(() => pressHistoryKey('ArrowUp'));
+    expect(latest!.getText()).toBe('previous prompt');
+    act(() => pressHistoryKey('ArrowDown'));
+    expect(latest!.getText()).toBe('echo recent');
+    expect(latest!.composerTags).toEqual([]);
+
+    act(() => latest!.setShellMode(true));
+    act(() => pressHistoryKey('ArrowDown'));
+    expect(latest!.getText()).toBe('echo draft');
+    expect(latest!.composerTags).toEqual([draftTag]);
   });
 
   it('restores tags when Tab or a search-result selection recalls history', async () => {
@@ -4101,6 +4217,94 @@ it('retains the guarded retry draft across its initial session allocation and cl
   );
   expect(latest!.getText()).toBe('');
 });
+
+it('retains the draft when a menu prepares an initial session', async () => {
+  const onSubmit = vi.fn(() => false);
+  const mounted = await mount({ onSubmit, atWorkspaceCwd: '/work/a' });
+  act(() => latest!.setText('menu draft'));
+  act(() => window.dispatchEvent(new Event('pagehide')));
+  expect(localStorage.getItem(getPendingTaskDraftKey('/work/a'))).toBe(
+    'menu draft',
+  );
+  await latest!.handle.retainDraftDuringSessionCreation(
+    async (onSessionAllocated) => {
+      onSessionAllocated('created-session');
+      mounted.switchSession('created-session', '/work/a');
+      await act(async () => {});
+      expect(latest!.getText()).toBe('menu draft');
+      expect(localStorage.getItem(getSessionDraftKey('created-session'))).toBe(
+        'menu draft',
+      );
+      // The pre-session record moves into the session instead of lingering as a
+      // pending-task draft.
+      expect(
+        localStorage.getItem(getPendingTaskDraftKey('/work/a')),
+      ).toBeNull();
+    },
+  );
+});
+
+it.each(['immediate', 'deferred', 'after leaving'] as const)(
+  'does not store a recalled history entry as the prepared session draft (%s acceptance)',
+  async (acceptance) => {
+    const workspace = '/work/a';
+    const sessionId = 'created-session';
+    vi.stubGlobal('indexedDB', createFakeIndexedDB().factory);
+    localStorage.setItem(
+      getPromptHistoryStorageKey(workspace),
+      JSON.stringify(['recalled prompt']),
+    );
+    const onSubmit = vi.fn<UseComposerCoreOptions['onSubmit']>(
+      () => acceptance === 'immediate',
+    );
+    const mounted = await mount({ onSubmit, atWorkspaceCwd: workspace });
+    await flushDraftAttachments();
+    const file = { name: 'notes.txt', media_type: 'text/plain', text: 'notes' };
+    act(() => {
+      latest!.setText('menu draft');
+      latest!.handle.restoreFiles([file]);
+      pressHistoryKey('ArrowUp');
+    });
+    expect(latest!.getText()).toBe('recalled prompt');
+    expect(localStorage.getItem(getPendingTaskDraftKey(workspace))).toBe(
+      'menu draft',
+    );
+    await latest!.handle.retainDraftDuringSessionCreation(async (allocate) => {
+      allocate(sessionId);
+      mounted.switchSession(sessionId, workspace);
+      await flushDraftAttachments();
+    });
+    expect(latest!.getText()).toBe('recalled prompt');
+    expect(localStorage.getItem(getSessionDraftKey(sessionId))).toBe(
+      'menu draft',
+    );
+    expect(localStorage.getItem(getPendingTaskDraftKey(workspace))).toBeNull();
+
+    act(() => latest!.submitText());
+    expect(onSubmit.mock.calls[0]?.[0]).toBe('recalled prompt');
+    if (acceptance === 'after leaving') {
+      mounted.switchSession('other-session', workspace);
+    }
+    if (acceptance !== 'immediate') {
+      act(() => onSubmit.mock.calls[0][3]!());
+    }
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(localStorage.getItem(getSessionDraftKey(sessionId))).toBe(
+      'menu draft',
+    );
+    if (acceptance !== 'after leaving') {
+      expect(latest!.getText()).toBe('menu draft');
+      mounted.switchSession('other-session', workspace);
+    }
+
+    act(() => root!.unmount());
+    container!.remove();
+    await mount({ sessionId, atWorkspaceCwd: workspace });
+    await flushDraftAttachments();
+    expect(latest!.getText()).toBe('menu draft');
+    expect(latest!.pastedFiles).toEqual([file]);
+  },
+);
 
 it('unrelated existing session keeps its draft during retry creation', async () => {
   const onSubmit = vi.fn(() => false);

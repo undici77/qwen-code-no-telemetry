@@ -248,7 +248,10 @@ const scheduler = read('packages/core/src/core/coreToolScheduler.ts');
 // Absolute, ordered indices anchored on unambiguous syntax. The method name
 // also appears at earlier call sites, and `onAllToolCallsComplete` appears in
 // a comment inside the method — anchor on the await itself.
-const defAt = scheduler.indexOf('private async checkAndNotifyCompletion(');
+// Since v0.29.2 checkAndNotifyCompletion only wraps finalizeCompletedToolCalls,
+// which carries the body.
+const wrapperAt = scheduler.indexOf('private checkAndNotifyCompletion(');
+const defAt = scheduler.indexOf('private async finalizeCompletedToolCalls(');
 const clearAt = scheduler.indexOf('this.toolCalls = []', defAt);
 const notifyAt = scheduler.indexOf('this.notifyToolCallsUpdate()', clearAt);
 const awaitAt = scheduler.indexOf(
@@ -256,7 +259,14 @@ const awaitAt = scheduler.indexOf(
   notifyAt,
 );
 
-check('§13 definition of checkAndNotifyCompletion found', defAt > 0);
+check(
+  '§13 checkAndNotifyCompletion delegates to finalizeCompletedToolCalls',
+  wrapperAt > 0 &&
+    scheduler
+      .slice(wrapperAt, scheduler.indexOf('\n  }', wrapperAt))
+      .includes('this.finalizeCompletedToolCalls()'),
+);
+check('§13 definition of finalizeCompletedToolCalls found', defAt > 0);
 check(
   '§13 live view cleared before notifying',
   clearAt > 0 && notifyAt > clearAt,
