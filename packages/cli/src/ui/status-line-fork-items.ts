@@ -43,6 +43,19 @@ export const FORK_STATUS_LINE_ITEM_IDS = [
 export type ForkStatusLineItemId = (typeof FORK_STATUS_LINE_ITEM_IDS)[number];
 
 /**
+ * Theme-color category of each fork item, spread into upstream's
+ * `PRESET_COLOR_CATEGORIES` (used only when `useThemeColors` is on). All four
+ * describe the context window or its cache, so they share upstream's
+ * `context` color, like `context-used`.
+ */
+export const FORK_STATUS_LINE_COLOR_CATEGORIES = {
+  'context-tokens': 'context',
+  'cache-live': 'context',
+  'cache-hit': 'context',
+  'compact-in': 'context',
+} as const satisfies Record<ForkStatusLineItemId, 'context'>;
+
+/**
  * Fork items that render context usage. Spread into the upstream
  * `CONTEXT_PRESET_ITEM_IDS` set so the built-in footer indicator auto-hides
  * when one of them is active, matching how `context-used` behaves.

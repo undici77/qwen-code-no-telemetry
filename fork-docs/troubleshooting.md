@@ -104,6 +104,8 @@ These tests were changed (not deleted) to match fork behavior, so a merge that r
 |`packages/core/src/config/config.test.ts` (`getClearContextOnIdle`)|tool-result clearing disabled by default, explicit opt-in still honoured (§19)|
 |`packages/cli/src/config/settingsSchema.test.ts`|schema defaults for the two `clearContextOnIdle` thresholds are `-1` (§19)|
 |`packages/core/src/core/client.test.ts`|`setTools` builds declarations outside a leaked agent frame (§20)|
+|`packages/cli/src/acp-integration/acpAgent.test.ts`|its `@qwen-code/qwen-code-core` mock whitelists `DEFAULT_TOOL_RESULTS_IDLE_MINUTES`, which the fork's `settingsSchema.ts` reads from core (§19); upstream's list omits it, and the Generated UI reload tests that load settings throw|
+|`packages/cli/src/ui/statusLinePresets.test.ts`|the four fork items join the `context` color group with `fork` fixture data, because upstream's coverage check compares its groups against `STATUS_LINE_PRESET_ITEM_IDS`, which includes them (§15)|
 |`packages/core/src/telemetry/*.test.ts` (9 named files, not a glob — see §3 item 9)|excluded in `packages/core/vitest.config.ts` — 5 cannot load (an unaliased `@opentelemetry` package, or the deleted `otlp-urls.ts`), 4 assert behavior the dummy layer or the stubbed `QwenLogger` discards. The other 23 telemetry suites run and pass.|
 
 > `packages/cli/src/gemini.test.tsx` used to carry the `getCliVersionDisplay` mock. That file no longer exists upstream — the mock now lives in `llm.test.tsx` and the suffix assertion in `ui/systemInfo.test.ts`. A merge that resurrects the old row is pointing at a dead path.

@@ -73,7 +73,7 @@ import {
 import { resolveAcpChannelFallback } from './acp-channel-fallback.js';
 import { normalizeDisabledToolList } from './normalizeDisabledTools.js';
 import type { LoadedSettings, Settings } from './settings.js';
-import { loadSettings, SettingScope } from './settings.js';
+import { loadSettings, resolveToolMode, SettingScope } from './settings.js';
 import { getSettingsSchema } from './settingsSchema.js';
 import { resolveHookSettingsForConfig } from './hook-settings.js';
 import { createBundledMem0Server } from './mem0-settings.js';
@@ -1736,6 +1736,7 @@ export async function loadCliConfig(
     modelConfiguration?: ContentGeneratorConfig & { authType: AuthType };
     modelPreferences?: ConfigParameters['modelPreferences'];
     workspaceModelPreferences?: boolean;
+    readGeneratedUiStartupSetting?: (workspaceTrusted: boolean) => unknown;
     toolInvocationGuard?: ToolInvocationGuard;
     workflowAncestorTrustProvider?: ConfigParameters['workflowAncestorTrustProvider'];
     shellExecutionSandbox?: ConfigParameters['shellExecutionSandbox'];
@@ -1773,6 +1774,8 @@ export async function loadCliConfig(
    * approval stays accurate for them.
    */
   projectHooksApprovalProvider?: () => ProjectHooksApproval | undefined,
+  /** The path already loaded by the caller, before startup may change cwd. */
+  userSettingsPath?: string,
 ): Promise<Config> {
   const modelConfiguration = hostPolicy?.modelConfiguration;
   if (modelConfiguration) {
@@ -2666,8 +2669,20 @@ export async function loadCliConfig(
     !(argv.inputFile ?? settings.dualOutput?.inputFile) &&
     inputFormat !== InputFormat.STREAM_JSON;
 
+  const supportsBundledGeneratedUi =
+    !bareMode &&
+    !safeMode &&
+    !sshWorkspace &&
+    !agentHostReadOnly &&
+    !provisionalWorkspace &&
+    !sandboxEnabled &&
+    !sandboxConfig &&
+    hostPolicy?.executionEngine !== 'managed';
+  const readGeneratedUiStartupSetting =
+    hostPolicy?.readGeneratedUiStartupSetting;
   const configParams: ConfigParameters = {
     sessionId,
+    userSettingsPath,
     modelPreferences,
     workspaceModelPreferences:
       modelPreferences !== undefined && hostPolicy?.workspaceModelPreferences,
@@ -2757,8 +2772,7 @@ export async function loadCliConfig(
     disabledTools: disabledTools.length > 0 ? disabledTools : undefined,
     visibleTools: visibleTools.length > 0 ? visibleTools : undefined,
     eagerTools,
-    codeModeOnly:
-      !bareMode && !safeMode && settings.tools?.codeModeOnly === true,
+    toolMode: resolveToolMode(settings.tools),
     freeform: settings.tools?.freeform === true,
     toolSearchThreshold:
       bareMode || safeMode ? 0 : settings.tools?.toolSearch?.threshold,
@@ -2801,17 +2815,17 @@ export async function loadCliConfig(
     mcpToolIdleTimeoutMs: settings.mcp?.toolIdleTimeoutMs,
     mcpServers,
     topTierMcpServers,
-    bundledGeneratedUi: prepareBundledGeneratedUi(
-      settings.experimental?.generatedUi,
-      !bareMode &&
-        !safeMode &&
-        !sshWorkspace &&
-        !agentHostReadOnly &&
-        !provisionalWorkspace &&
-        !sandboxEnabled &&
-        !sandboxConfig &&
-        hostPolicy?.executionEngine !== 'managed',
-    ),
+    bundledGeneratedUi:
+      supportsBundledGeneratedUi && readGeneratedUiStartupSetting
+        ? (workspaceTrusted) =>
+            prepareBundledGeneratedUi(
+              readGeneratedUiStartupSetting(workspaceTrusted),
+              true,
+            )
+        : prepareBundledGeneratedUi(
+            settings.experimental?.generatedUi,
+            supportsBundledGeneratedUi,
+          ),
     pendingMcpServers,
     projectHooksPendingApproval,
     projectHooksRejected: projectHooksState === 'rejected',
@@ -3157,7 +3171,7 @@ export async function loadCliConfig(
         customIgnoreFiles: configParams.fileFiltering?.customIgnoreFiles,
       },
     );
-    configParams.codeModeOnly = false;
+    configParams.toolMode = 'direct';
     configParams.disableAllHooks = true;
     configParams.mcpServers = {};
     configParams.overrideExtensions = [];

@@ -27,18 +27,11 @@ const root = join(__dirname, '..');
 const scriptPath = relative(root, fileURLToPath(import.meta.url));
 const generatedCliDir = join(root, 'packages/cli/src/generated');
 const cliGitCommitFile = join(generatedCliDir, 'git-commit.ts');
-const generatedCoreDir = join(root, 'packages/core/src/generated');
-const coreGitCommitFile = join(generatedCoreDir, 'git-commit.ts');
-
 let gitCommitInfo = process.env['GIT_COMMIT_HASH'] || 'N/A';
 let cliVersion = process.env['CLI_VERSION'] || 'UNKNOWN';
 
 if (!existsSync(generatedCliDir)) {
   mkdirSync(generatedCliDir, { recursive: true });
-}
-
-if (!existsSync(generatedCoreDir)) {
-  mkdirSync(generatedCoreDir, { recursive: true });
 }
 
 // Try to get git hash if not provided
@@ -90,4 +83,3 @@ export const CLI_VERSION_DISPLAY = '${cliVersionDisplay} · ❌📡 · ${gitComm
 `;
 
 writeFileSync(cliGitCommitFile, fileContent);
-writeFileSync(coreGitCommitFile, fileContent);

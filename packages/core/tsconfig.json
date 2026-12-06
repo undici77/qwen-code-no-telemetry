@@ -5,7 +5,6 @@
     "lib": ["DOM", "DOM.Iterable", "ES2023"],
     "composite": true,
     "types": ["node", "vitest/globals"],
-    "baseUrl": ".",
     // No `"*"` catch-all: tsx resolves tsconfig `paths` at runtime, and a catch-all
     // bypasses each package's `exports` map, picking its CJS entry over its ESM one.
     "paths": {

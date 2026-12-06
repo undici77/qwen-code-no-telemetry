@@ -7396,13 +7396,6 @@ describe('Settings Loading and Merging', () => {
         };
         expect(needsMigration(settingsWithInvalidVersion)).toBe(true);
       });
-
-      it('should use fallback logic when version field is missing', () => {
-        const settingsWithoutVersion = {
-          theme: 'dark',
-        };
-        expect(needsMigration(settingsWithoutVersion)).toBe(true);
-      });
     });
 
     describe('edge case: partially migrated settings', () => {

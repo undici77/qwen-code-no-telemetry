@@ -69,6 +69,7 @@ import {
   goalPauseReasonForFailure,
   goalRequiresExactPermit,
   PAUSED_GOAL_SYSTEM_REMINDER,
+  sameGoalPermit,
   type GoalTurnPermit,
 } from '../goals/goal-protocol.js';
 import {
@@ -596,18 +597,6 @@ function wrapIdeContext(contextText: string): string {
   return `<system-reminder>\n${safeContextText}\n</system-reminder>`;
 }
 
-function sameGoalPermit(
-  left: GoalTurnPermit | undefined,
-  right: GoalTurnPermit | undefined,
-): boolean {
-  if (!left || !right) return false;
-  return (
-    left.goalId === right.goalId &&
-    left.revision === right.revision &&
-    left.turnId === right.turnId
-  );
-}
-
 type GoalStateStreamEvent = Extract<
   ServerLlmStreamEvent,
   { type: LlmEventType.GoalState }
@@ -689,6 +678,7 @@ type MainSessionPromptConfig = Pick<
     Pick<
       Config,
       | 'isTrustedFolder'
+      | 'getCodeModeSession'
       | 'getPromptToolSnapshot'
       | 'getPromptAgentReachable'
       | 'getShellExecutionSandbox'
@@ -716,6 +706,7 @@ export function getMainSessionBaseSystemPrompt(
         config.isTodoWriteEnabled(),
         config.getCodeModeOnly(),
         {
+          mainSession: true,
           declaredTools: config.getPromptToolSnapshot?.(),
           agentReachable: config.getPromptAgentReachable?.(),
           executionSandboxFilesystem:
@@ -940,14 +931,19 @@ export class LlmClient {
     const previousSessionId = this.initializedSessionId;
     this.lastPromptId = sessionId;
 
+    const resumedSessionData = this.config.getResumedSessionData();
+    const restoreRuntime = this.config.getSessionRestoreRuntime?.();
+    const repl = this.config.getCodeModeSession?.();
+    if (repl) {
+      // A same-ID resume replaces the evaluator even when the chat is already initialized.
+      repl.resumeNoticePending ??= !!(restoreRuntime || resumedSessionData);
+    }
     if (this.isInitialized() && this.initializedSessionId === sessionId) {
       return;
     }
     this.interactionStartTypes.clear();
 
     // Check if we're resuming from a previous session
-    const resumedSessionData = this.config.getResumedSessionData();
-    const restoreRuntime = this.config.getSessionRestoreRuntime?.();
     if (restoreRuntime) {
       this.armTelemetrySwapUndo(sessionId);
       uiTelemetryService.resetSession(sessionId);
@@ -3311,6 +3307,7 @@ export class LlmClient {
         this.getMainSessionSystemInstruction(model),
       );
       chat.enableManualPlanExitNotices();
+      chat.enableCodeModeSessionOwnership();
       chat.enablePermissionContext();
       chat.setCompressionObserver(
         this.compressionObserver,
@@ -6925,6 +6922,7 @@ export class LlmClient {
       return info;
     }
 
+    this.config.getCodeModeSession?.()?.markCompacted();
     if (microcompactMeta) {
       await this.disarmFileReadCacheAfterEviction(
         microcompactMeta,

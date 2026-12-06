@@ -82,7 +82,7 @@ The status line **MUST** be able to report live prompt-cache state and precise c
 |File|Ownership|Must contain|
 |---|---|---|
 |`packages/cli/src/ui/status-line-fork-items.ts` (+ `.test.ts`)|**Fork**|`FORK_STATUS_LINE_ITEM_IDS`, `FORK_STATUS_LINE_ITEMS`, `FORK_CONTEXT_ITEM_IDS`, `resolveMainModelContext`, `buildForkStatusLineData`, `formatForkStatusLineItem`. Restore verbatim if a merge deletes it.|
-|`packages/cli/src/ui/statusLinePresets.ts`|Upstream|Import + 2 array spreads + `fork?` field on `StatusLinePresetData` and the builder params + `default:` branch delegating to `formatForkStatusLineItem`.|
+|`packages/cli/src/ui/statusLinePresets.ts`|Upstream|Import + 2 array spreads + the `FORK_STATUS_LINE_COLOR_CATEGORIES` spread in `PRESET_COLOR_CATEGORIES` + `fork?` field on `StatusLinePresetData` and the builder params + `default:` branch delegating to `formatForkStatusLineItem`.|
 |`packages/cli/src/ui/hooks/useStatusLine.ts`|Upstream|Import + `...FORK_CONTEXT_ITEM_IDS` in `CONTEXT_PRESET_ITEM_IDS` + `resolveMainModelContext(cfg, ui.currentModel)` replacing the `contextWindowSize` read in `doUpdate` + the `fork: buildForkStatusLineData({...})` argument + `resolveMainModelContext` in the over-limit check of the returned `hideContextIndicator`.|
 |`packages/cli/src/ui/hooks/useStatusLine.test.ts`|Upstream|`getAutoCompactThreshold` on `mockConfig` (the real `Config` has it; the literal mock does not).|
 
@@ -94,14 +94,14 @@ The status line **MUST** be able to report live prompt-cache state and precise c
 4. `resolveMainModelContext()` returns **0 for an unknown window** and must never fall back to `tokenLimit(modelId)`. A provider-declared window (any custom `modelProviders` entry) never appears in `tokenLimits.ts`, so that fallback fabricates a plausible-but-wrong size; 0 correctly hides the item.
 5. Cache figures are scoped to the **main model's main-source traffic**. Never sum across `metrics.models` — auxiliary models (title generation, summarization, a fast model with its own window) and subagents would report a hit rate for a cache the main conversation never uses.
 6. `cache-live` / `cache-hit` stay hidden while `sessionCachedTokens === 0`. The `cachedInputTokensReported` provenance flag is dropped before it reaches `SessionMetrics`, so a provider that never reports cache is indistinguishable from a real 0% — without this guard the footer pins a misleading `0% cached`.
-7. Items return plain strings. The footer colors the whole line at once (`Footer.tsx`), so state is conveyed with wording, never per-item color.
+7. Items return plain strings and convey state with wording, never per-item color. With upstream's opt-in `useThemeColors`, fork items take the `context` category color like `context-used` (`FORK_STATUS_LINE_COLOR_CATEGORIES`); otherwise the footer colors the whole line at once (`Footer.tsx`).
 8. Not listing an item ⇒ byte-identical upstream behavior.
 
 **Verify after every merge**:
 
 ```bash
 grep -rn "no-telemetry fork" packages/cli/src/ui/statusLinePresets.ts \
-  packages/cli/src/ui/hooks/useStatusLine.ts                                    # 12 lines (presets 7, useStatusLine 5)
+  packages/cli/src/ui/hooks/useStatusLine.ts                                    # 13 lines (presets 8, useStatusLine 5)
 grep -c "FORK_STATUS_LINE_ITEM_IDS\|FORK_STATUS_LINE_ITEMS" packages/cli/src/ui/statusLinePresets.ts  # 4
 grep -c "FORK_CONTEXT_ITEM_IDS\|buildForkStatusLineData" packages/cli/src/ui/hooks/useStatusLine.ts   # 4
 grep -n "from './statusLinePresets" packages/cli/src/ui/status-line-fork-items.ts  # zero lines (invariant 2)

@@ -452,7 +452,7 @@ const S15 = [
 const sumTags = (files) => files.reduce((n, f) => n + tagCount(f), 0);
 // §1.5's guard lives in core/config.ts, which is NOT part of §14's tally.
 check('§14 tag total is 18', sumTags(S14) === 18, `found ${sumTags(S14)}`);
-check('§15 tag total is 12', sumTags(S15) === 12, `found ${sumTags(S15)}`);
+check('§15 tag total is 13', sumTags(S15) === 13, `found ${sumTags(S15)}`);
 
 // ── Fork README protected by git, not by memory ─────────────────────────────
 check(

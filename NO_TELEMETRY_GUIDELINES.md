@@ -148,7 +148,7 @@ Every successful merge REQUIRES:
 
     ```bash
     grep -rn "no-telemetry fork" packages/cli/src/ui/statusLinePresets.ts packages/cli/src/ui/hooks/useStatusLine.ts
-    # Must return 12 lines (statusLinePresets.ts 7, useStatusLine.ts 5)
+    # Must return 13 lines (statusLinePresets.ts 8, useStatusLine.ts 5)
     grep -n "from './statusLinePresets" packages/cli/src/ui/status-line-fork-items.ts
     # Must return zero lines (importing upstream back forms a startup-breaking cycle)
     ```
@@ -218,7 +218,7 @@ Every successful merge REQUIRES:
     # counts live only there and in scripts/check-context-docs.js
     # status-line context/cache hooks must survive the merge:
     grep -c "no-telemetry fork" packages/cli/src/ui/statusLinePresets.ts packages/cli/src/ui/hooks/useStatusLine.ts
-    # expect statusLinePresets.ts 7, useStatusLine.ts 5  (12 total)
+    # expect statusLinePresets.ts 8, useStatusLine.ts 5  (13 total)
     ```
 
     **Golden rule:** If a command times out, kill it. Never let a test run beyond 2× its expected duration. The full `npm run test` from root is a trap — it launches every package including slow integration tests.

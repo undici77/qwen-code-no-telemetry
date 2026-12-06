@@ -95,7 +95,10 @@ RUN set -e; \
   npm run bundle; \
   npm run prepare:package; \
   cd dist; \
-  npm pack
+  dist_dir="$(pwd)"; \
+  npm pack; \
+  native_arch="$(node -p "process.arch")"; \
+  (cd "../dist-native/linux-${native_arch}" && npm pack --pack-destination "${dist_dir}")
 
 # Runtime stage
 # Digest-pinned for the same reason as the builder stage above.
@@ -106,7 +109,7 @@ FROM docker.io/library/node:22-slim@sha256:83f487e0a63425e5b4d146fb5e5be574bcbe1
 # declared before its own FROM.
 ARG APT_MIRROR=
 
-ARG QWEN_REF="v0.29.3-no-telemetry"
+ARG QWEN_REF="v0.29.5-no-telemetry"
 ARG REPO_URL="https://github.com/undici77/qwen-code-no-telemetry"
 
 ENV QWEN_REF=${QWEN_REF}
