@@ -46,6 +46,10 @@ overrides:
   archiver-utils@3>glob: 14.0.6
   readdir-glob@1: 4.0.0
   openapi-typescript>supports-color: 7.2.0
+  protobufjs@8: ^8.4.1
+  cross-spawn@7: ^7.1.1
+  ws@7: ^7.5.14
+  ws@8: ^8.23.0
 
 pnpmfileChecksum: sha256-ZCIcyKOH4XLbgsjEiB4+ncA1m/6L9N+exiiUlJXc9PI=
 
@@ -673,8 +677,8 @@ importers:
         specifier: workspace:*
         version: link:../base
       ws:
-        specifier: ^8.18.0
-        version: 8.21.3
+        specifier: ^8.23.0
+        version: 8.23.1
     devDependencies:
       '@types/ws':
         specifier: ^8.5.0
@@ -689,8 +693,8 @@ importers:
         specifier: ^1.1.0
         version: 1.1.0
       ws:
-        specifier: ^8.18.0
-        version: 8.21.3
+        specifier: ^8.23.0
+        version: 8.23.1
     devDependencies:
       typescript:
         specifier: 5.8.3
@@ -963,8 +967,8 @@ importers:
         specifier: ^3.1.1
         version: 3.1.1
       tar:
-        specifier: ^7.5.19
-        version: 7.5.22
+        specifier: ^8.0.2
+        version: 8.1.3
       undici:
         specifier: 7.30.2
         version: 7.30.2
@@ -975,8 +979,8 @@ importers:
         specifier: ^10.0.0
         version: 10.0.0
       ws:
-        specifier: ^8.18.0
-        version: 8.21.3
+        specifier: ^8.23.0
+        version: 8.23.1
       yaml:
         specifier: ^2.8.1
         version: 2.9.0
@@ -998,7 +1002,7 @@ importers:
         version: 0.5.10(typescript@5.8.3)(web-tree-sitter@0.25.10)
       '@opentui/react':
         specifier: 0.5.10
-        version: 0.5.10(react-devtools-core@6.1.5)(react@19.2.4)(typescript@5.8.3)(web-tree-sitter@0.25.10)(ws@8.21.3)
+        version: 0.5.10(react-devtools-core@6.1.5)(react@19.2.4)(typescript@5.8.3)(web-tree-sitter@0.25.10)(ws@8.23.1)
       '@testing-library/react':
         specifier: ^16.3.0
         version: 16.3.0(@testing-library/dom@10.4.1)(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
@@ -1203,7 +1207,7 @@ importers:
         version: 0.40.3
       openai:
         specifier: 5.11.0
-        version: 5.11.0(ws@8.21.3)(zod@4.6.6)
+        version: 5.11.0(ws@8.23.1)(zod@4.6.6)
       picomatch:
         specifier: ^4.0.1
         version: 4.0.5
@@ -1232,8 +1236,8 @@ importers:
         specifier: ^7.1.0
         version: 7.1.2
       tar:
-        specifier: ^7.5.19
-        version: 7.5.22
+        specifier: ^8.0.2
+        version: 8.1.3
       turndown:
         specifier: ^7.2.4
         version: 7.2.4
@@ -1250,8 +1254,8 @@ importers:
         specifier: ^0.24.7
         version: 0.24.7
       ws:
-        specifier: ^8.18.0
-        version: 8.21.3
+        specifier: ^8.23.0
+        version: 8.23.1
       yaml:
         specifier: ^2.8.1
         version: 2.9.0
@@ -1342,8 +1346,8 @@ importers:
         specifier: 0.31.0-3
         version: 0.31.0-3
       tar:
-        specifier: 7.5.22
-        version: 7.5.22
+        specifier: ^8.0.2
+        version: 8.1.3
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
@@ -1458,8 +1462,8 @@ importers:
         specifier: ^0.24.7
         version: 0.24.7
       ws:
-        specifier: ^8.18.0
-        version: 8.21.3
+        specifier: ^8.23.0
+        version: 8.23.1
       zod:
         specifier: ^4.6.6
         version: 4.6.6
@@ -1513,8 +1517,8 @@ importers:
         specifier: ^4.1.2
         version: 4.1.2
       ws:
-        specifier: ^8.18.0
-        version: 8.21.3
+        specifier: ^8.23.0
+        version: 8.23.1
     devDependencies:
       '@types/node':
         specifier: ^22.13.10
@@ -3804,7 +3808,7 @@ packages:
     peerDependencies:
       react: ^19.2.4
       react-devtools-core: ^7.0.1
-      ws: ^8.18.0
+      ws: ^8.23.0
 
   '@oxlint/binding-android-arm-eabi@1.96.0':
     resolution: {integrity: sha512-SCINGNIfxMCeONnTjTQdm27XYY3zWv5olN/RIJmoTbMgphJ8JkZMeivswWqPdjwYpTAuskGNpHbevtECumuIxg==}
@@ -6749,8 +6753,8 @@ packages:
     resolution: {integrity: sha512-VqCUuhcd1iB+dsv8gxPttb5iZh/D0iubSP21g36KXdEuf6I5JiioesUVjpCdHV9MZRUfVFlvwtIUyPfxo5trtw==}
     engines: {node: '>=4.8'}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   crypto-browserify@3.12.1:
@@ -9521,7 +9525,7 @@ packages:
     resolution: {integrity: sha512-+AuTc5pVjlnTuA9zvn8rA/k+1RluPIx9AD4eDcnutv6JNwHHZxIhkFy+tmMKCvmMFDQzfA/r1ujvPWB19DQkYg==}
     hasBin: true
     peerDependencies:
-      ws: ^8.18.0
+      ws: ^8.23.0
       zod: ^3.23.8
     peerDependenciesMeta:
       ws:
@@ -10866,6 +10870,10 @@ packages:
     resolution: {integrity: sha512-MFO/QzvtAOmJbkhOaCTvbGcFN9L9b+JunIsDwaKljSOdcLMea3NJ1k9Usz/rjdfSXTq4dfzfeS7W4p4YOAAHeA==}
     engines: {node: '>=18'}
 
+  tar@8.1.3:
+    resolution: {integrity: sha512-fHIMw03Uyq1N9ZKZhNjz3lEgr/vvZ8FtkVMxkXVSNFnNGZiSeEelLsP3RkVEq8kZbyT7u8schJSKAuMZpyOIEg==}
+    engines: {node: '>=22'}
+
   telegram-markdown-formatter@0.1.2:
     resolution: {integrity: sha512-GGkgawMLBhaO2epjx7YSncpCzoXciuB+zlmI1od7EqSCufWFls0qBKWZfjnON6RIENp1dQFsaoQdbP3tOCsJ5g==}
     engines: {node: '>=18'}
@@ -11559,8 +11567,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@7.5.13:
-    resolution: {integrity: sha512-rsKI6xDBFVf4r/x8XyChGK04QR/XHroxs/jUcoWvtEZM8TPU/X/uIY9B1CsSzYws9ZJb/6bbBu7dPhFW00CAoA==}
+  ws@7.5.14:
+    resolution: {integrity: sha512-u9Oi2nQ8SZnTUAf6spLLKF5TyqoG3Nbbrd4ai6Sjo4P24bycDewhQqtNMIg4bFpnpH/TD4qk4IuAVhT0HIIqug==}
     engines: {node: '>=8.3.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -11571,8 +11579,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.21.3:
-    resolution: {integrity: sha512-201TZ/kPWxoPr/OKWjquZR1SWKXcvxdH+e1xrx89b3YbmzLMFCLfnaG1HFIgWzJOEWZ7MvpK++odZufgYR50Rw==}
+  ws@8.23.1:
+    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -12632,7 +12640,7 @@ snapshots:
       google-auth-library: 10.6.2(supports-color@7.2.0)
       p-retry: 4.6.2
       protobufjs: 7.6.5
-      ws: 8.21.3
+      ws: 8.23.1
     optionalDependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.6)
     transitivePeerDependencies:
@@ -13034,7 +13042,7 @@ snapshots:
       lodash.pickby: 4.6.0
       protobufjs: 7.6.5
       qs: 6.17.1
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - debug
@@ -13126,7 +13134,7 @@ snapshots:
       '@mobilewright/protocol': 0.0.53
       debug: 4.4.3(supports-color@7.2.0)
       mobilecli: 1.0.0
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -13136,7 +13144,7 @@ snapshots:
     dependencies:
       '@mobilewright/protocol': 0.0.53
       debug: 4.4.3(supports-color@7.2.0)
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -13157,7 +13165,7 @@ snapshots:
   '@modelcontextprotocol/client@2.4.0':
     dependencies:
       '@modelcontextprotocol/core': 2.4.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
       jose: 6.2.12
@@ -13184,7 +13192,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
       cors: 2.8.5
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
       express: 5.2.1(supports-color@7.2.0)
@@ -13206,7 +13214,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
       cors: 2.8.5
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       eventsource: 3.0.7
       eventsource-parser: 3.1.1
       express: 5.2.1(supports-color@7.2.0)
@@ -13501,13 +13509,13 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@opentui/react@0.5.10(react-devtools-core@6.1.5)(react@19.2.4)(typescript@5.8.3)(web-tree-sitter@0.25.10)(ws@8.21.3)':
+  '@opentui/react@0.5.10(react-devtools-core@6.1.5)(react@19.2.4)(typescript@5.8.3)(web-tree-sitter@0.25.10)(ws@8.23.1)':
     dependencies:
       '@opentui/core': 0.5.10(typescript@5.8.3)(web-tree-sitter@0.25.10)
       react: 19.2.4
       react-devtools-core: 6.1.5
       react-reconciler: 0.33.0(react@19.2.4)
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - typescript
       - web-tree-sitter
@@ -15859,7 +15867,7 @@ snapshots:
     dependencies:
       axios: 1.21.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       eventemitter3: 5.0.1
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - debug
@@ -16832,7 +16840,7 @@ snapshots:
 
   cross-env@7.0.3:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
 
   cross-spawn@6.0.6:
     dependencies:
@@ -16842,7 +16850,7 @@ snapshots:
       shebang-command: 1.2.0
       which: 1.3.1
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -17221,7 +17229,7 @@ snapshots:
     dependencies:
       axios: 1.21.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       debug: 4.4.3(supports-color@7.2.0)
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -17754,7 +17762,7 @@ snapshots:
       '@ungap/structured-clone': 1.3.0
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
       doctrine: 3.0.0
       escape-string-regexp: 4.0.0
@@ -17802,7 +17810,7 @@ snapshots:
       '@types/json-schema': 7.0.15
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -17843,7 +17851,7 @@ snapshots:
       '@types/estree': 1.0.9
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3(supports-color@7.2.0)
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -17937,7 +17945,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -17950,7 +17958,7 @@ snapshots:
   execa@9.6.1:
     dependencies:
       '@sindresorhus/merge-streams': 4.0.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       figures: 6.1.0
       get-stream: 9.0.1
       human-signals: 8.0.1
@@ -18177,7 +18185,7 @@ snapshots:
 
   foreground-child@3.3.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       signal-exit: 4.1.0
 
   form-data-encoder@1.7.2: {}
@@ -18749,7 +18757,7 @@ snapshots:
       type-fest: 5.6.0
       widest-line: 6.0.0
       wrap-ansi: 10.0.0
-      ws: 8.21.3
+      ws: 8.23.1
       yoga-layout: 3.2.1
     optionalDependencies:
       '@types/react': 19.2.10
@@ -19058,7 +19066,7 @@ snapshots:
       whatwg-encoding: 3.1.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-      ws: 8.21.3
+      ws: 8.23.1
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -20083,7 +20091,7 @@ snapshots:
       debug: 4.4.3(supports-color@7.2.0)
       open: 10.2.0
       playwright: 1.58.2
-      ws: 8.21.3
+      ws: 8.23.1
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
@@ -20256,7 +20264,7 @@ snapshots:
   npm-run-all2@8.0.4:
     dependencies:
       ansi-styles: 6.2.3
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       memorystream: 0.3.1
       picomatch: 4.0.5
       pidtree: 0.6.0
@@ -20402,9 +20410,9 @@ snapshots:
       is-docker: 2.2.1
       is-wsl: 2.2.0
 
-  openai@5.11.0(ws@8.21.3)(zod@4.6.6):
+  openai@5.11.0(ws@8.23.1)(zod@4.6.6):
     optionalDependencies:
-      ws: 8.21.3
+      ws: 8.23.1
       zod: 4.6.6
 
   openapi-typescript@7.13.0(typescript@5.8.3):
@@ -20592,7 +20600,7 @@ snapshots:
       '@yarnpkg/lockfile': 1.1.0
       chalk: 4.1.2
       ci-info: 3.9.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       find-yarn-workspace-root: 2.0.0
       fs-extra: 10.1.0
       json-stable-stringify: 1.3.0
@@ -21043,7 +21051,7 @@ snapshots:
   react-devtools-core@6.1.5:
     dependencies:
       shell-quote: 1.12.0
-      ws: 7.5.13
+      ws: 7.5.14
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -22177,6 +22185,8 @@ snapshots:
       minizlib: 3.1.0
       yallist: 5.0.0
 
+  tar@8.1.3: {}
+
   telegram-markdown-formatter@0.1.2: {}
 
   terminal-link@3.0.0:
@@ -22979,9 +22989,9 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@7.5.13: {}
+  ws@7.5.14: {}
 
-  ws@8.21.3: {}
+  ws@8.23.1: {}
 
   wsl-utils@0.1.0:
     dependencies:
