@@ -35,6 +35,16 @@ import type {
   DaemonTransport,
 } from './DaemonTransport.js';
 export type { DaemonSseConnectReason } from './DaemonTransport.js';
+import type {
+  RestoreSessionRequest,
+  RestoreWorktreeSessionRequest,
+  ResumeSessionRequest,
+} from './restore-session-request.js';
+export type {
+  RestoreSessionRequest,
+  RestoreWorktreeSessionRequest,
+  ResumeSessionRequest,
+} from './restore-session-request.js';
 import { RestSseTransport } from './RestSseTransport.js';
 import { DaemonCapabilityMissingError } from './types.js';
 import type {
@@ -892,46 +902,6 @@ export interface CreateSessionRequest {
    */
   branch?: { name: string };
 }
-
-/**
- * Fields accepted by `POST /session/:id/resume`. Resume restores the full
- * journal without history replay, so the load-only replay fields are not
- * part of this request — the daemon neither uses nor validates them there.
- */
-export interface ResumeSessionRequest {
-  /**
-   * Workspace path the daemon must have registered. Omit to let the daemon use
-   * its advertised primary workspace, mirroring `createOrAttachSession`.
-   */
-  workspaceCwd?: string;
-  approvalMode?: string;
-  /** Restore-time attribution for legacy/unattributed sessions. */
-  sourceType?: string;
-  /** Optional source-specific identifier. Requires `sourceType`. */
-  sourceId?: string;
-  /**
-   * Client-side deadline for this restore request. `0` disables the client
-   * timer and relies on the daemon's own restore deadline.
-   */
-  timeoutMs?: number;
-  /** Aborts the restore and, for load, replay attachment hydration. */
-  signal?: AbortSignal;
-}
-
-/**
- * Fields accepted by `POST /session/:id/load`: the shared restore fields
- * plus the replay-shaping fields below, which only load consumes.
- */
-export interface RestoreSessionRequest extends ResumeSessionRequest {
-  /** Latest persisted records to include in the initial load replay. */
-  historyPageSize?: number;
-  /** Load-only live-turn replay projection. Omit for the complete journal. */
-  liveReplayMode?: 'full' | 'summary';
-  /** Load-only response projection for durable replay; defaults to full. */
-  compactedReplayMode?: 'full' | 'summary';
-}
-
-export type RestoreWorktreeSessionRequest = RestoreSessionRequest;
 
 export interface WorktreeResetSessionRequest {
   /**
@@ -3912,10 +3882,9 @@ export class DaemonClient {
   }
 
   /**
-   * Search user/assistant message content across a workspace's persisted
-   * sessions via `GET /workspace/:id/sessions/search`. Returns one summary +
-   * snippet per matching session, most recently modified first. Requires a
-   * daemon new enough to serve the route — older daemons answer 404.
+   * Search persisted user/assistant messages via the trust-checked workspace
+   * route. Returns one summary and snippet per session, most recently modified
+   * first. Older daemons without the workspace-qualified route return 404.
    */
   async searchWorkspaceSessions(
     workspaceCwd: string,
@@ -3927,8 +3896,8 @@ export class DaemonClient {
       query.set('maxResults', String(options.maxResults));
     }
     return await this.jsonRequest<DaemonSessionSearchResult>(
-      `/workspace/${urlEncode(workspaceCwd)}/sessions/search?${query.toString()}`,
-      'GET /workspace/sessions/search',
+      `/workspaces/${urlEncode(workspaceCwd)}/sessions/search?${query.toString()}`,
+      'GET /workspaces/:workspace/sessions/search',
       { ...(options.signal ? { signal: options.signal } : {}) },
     );
   }
@@ -4965,6 +4934,7 @@ export class DaemonClient {
             : {}),
           ...(sourceType !== undefined ? { sourceType } : {}),
           ...(sourceId !== undefined ? { sourceId } : {}),
+          workspaceGeneration: req.workspaceGeneration,
         }),
         signal: req.signal,
       },

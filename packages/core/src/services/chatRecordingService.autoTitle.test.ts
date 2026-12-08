@@ -412,6 +412,7 @@ describe('ChatRecordingService - auto-title trigger', () => {
       expect.any(AbortSignal),
       ['你好'],
       new Set(),
+      { preferOpening: true },
     );
   });
 
@@ -468,6 +469,7 @@ describe('ChatRecordingService - auto-title trigger', () => {
       expect.any(AbortSignal),
       ['你好', '再见'],
       new Set(),
+      { preferOpening: true },
     );
   });
 

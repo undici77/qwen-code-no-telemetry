@@ -51,7 +51,7 @@ overrides:
   ws@7: ^7.5.14
   ws@8: ^8.23.0
 
-pnpmfileChecksum: sha256-ZCIcyKOH4XLbgsjEiB4+ncA1m/6L9N+exiiUlJXc9PI=
+pnpmfileChecksum: sha256-s+zMnDt7kdYR9DEE2gw2t5LfMS5dNzgzYB9tmGvxLrE=
 
 importers:
 
@@ -840,6 +840,9 @@ importers:
       '@qwen-code/sdk':
         specifier: workspace:*
         version: link:../sdk-typescript
+      '@qwen-code/serve':
+        specifier: workspace:*
+        version: link:../serve
       '@qwen-code/web-templates':
         specifier: workspace:*
         version: link:../web-templates
@@ -1581,6 +1584,16 @@ importers:
       vitest:
         specifier: ^3.2.4
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0(supports-color@7.2.0))(lightningcss@1.32.0)(msw@2.10.4(@types/node@22.20.1)(typescript@5.8.3))(supports-color@7.2.0)(tsx@4.20.3)(yaml@2.9.0)
+
+  packages/serve:
+    dependencies:
+      '@qwen-code/acp-bridge':
+        specifier: workspace:*
+        version: link:../acp-bridge
+    devDependencies:
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
 
   packages/vscode-ide-companion:
     dependencies:

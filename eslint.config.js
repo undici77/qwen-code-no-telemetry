@@ -142,7 +142,11 @@ export default tseslint.config(
   },
   {
     // Import specific config
-    files: ['packages/cli/src/**/*.{ts,tsx}'], // Target only TS/TSX in the cli package
+    // Target only TS/TSX in the cli and serve packages
+    files: [
+      'packages/cli/src/**/*.{ts,tsx}',
+      'packages/serve/src/**/*.{ts,tsx}',
+    ],
     plugins: {
       import: importPlugin,
     },
@@ -356,7 +360,10 @@ export default tseslint.config(
     // where most cli test time goes (#10908). Type-only imports are erased
     // and stay allowed. Files that predate this rule are listed in
     // eslint.legacy-core-barrel-imports.mjs; drop an entry when migrating it.
-    files: ['packages/cli/src/**/*.{ts,tsx}'],
+    files: [
+      'packages/cli/src/**/*.{ts,tsx}',
+      'packages/serve/src/**/*.{ts,tsx}',
+    ],
     ignores: [
       '**/*.{test,spec}.{ts,tsx}',
       '**/__tests__/**',
@@ -502,7 +509,11 @@ export default tseslint.config(
   },
   {
     // Enforce kebab-case filenames
-    files: ['packages/core/src/**/*.ts', 'packages/cli/src/**/*.ts'],
+    files: [
+      'packages/core/src/**/*.ts',
+      'packages/cli/src/**/*.ts',
+      'packages/serve/src/**/*.ts',
+    ],
     ignores: legacyFilenames.flatMap((name) => [
       `**/${name}.ts`,
       `**/${name}.*.ts`,
