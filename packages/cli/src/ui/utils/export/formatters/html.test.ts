@@ -217,6 +217,12 @@ async function buildAndExport(
   // Keep the already-loaded document builder module so vi.resetModules() does
   // not re-evaluate @qwen-code/qwen-code-core on every build case.
   vi.doMock('../export-transcript-document.js', () => exportTranscriptDocument);
+  // [no-telemetry fork] these cases check the template build.mjs writes, so
+  // skip the inline step; a delegated build pins another version's renderer,
+  // which inlining refuses by design (NO_TELEMETRY_GUIDELINES.md §23).
+  vi.doMock('../inline-export-renderer.js', () => ({
+    inlineExportRenderer: (html: string) => html,
+  }));
   let html: string;
   let schemaCeilingRejection = '';
   try {
@@ -239,6 +245,7 @@ async function buildAndExport(
     }
   } finally {
     vi.doUnmock('../export-transcript-document.js');
+    vi.doUnmock('../inline-export-renderer.js');
     vi.doUnmock('@qwen-code/web-templates');
     vi.resetModules();
   }
@@ -603,24 +610,29 @@ describe('HTML export formatter', () => {
     expect(html).toContain('Hello from the document exporter.');
     expect(html).toContain("connect-src 'none'");
     expect(html).toMatch(/script-src 'nonce-[^']+';/);
-    expect(html).toMatch(
-      /https:\/\/qwen-code-assets\.oss-cn-hangzhou\.aliyuncs\.com\/export-renderer\/sha384-[a-f0-9]{32}\/export-transcript-document\.js/,
+    // [no-telemetry fork] the renderer is inlined, never loaded from a CDN
+    // (NO_TELEMETRY_GUIDELINES.md §23).
+    expect(html).not.toContain('aliyuncs.com');
+    expect(html).not.toContain('unpkg.com');
+    const inlineStyle = new RegExp(
+      `(<style nonce="${nonce}" id="transcript-stylesheet">)[^]+?(</style>)`,
     );
-    expect(html).toMatch(
-      /https:\/\/qwen-code-assets\.oss-cn-hangzhou\.aliyuncs\.com\/export-renderer\/sha384-[a-f0-9]{32}\/export-transcript-document\.css/,
+    const inlineScript = new RegExp(
+      `(<script nonce="${nonce}" id="transcript-renderer">)[^]+?(</script>)`,
     );
-    expect(html).toContain('id="transcript-stylesheet"');
-    expect(html).toContain('rel="stylesheet"');
+    expect(html).toMatch(inlineStyle);
+    expect(html).toMatch(inlineScript);
+    const markup = html
+      .replace(inlineStyle, '$1$2')
+      .replace(inlineScript, '$1$2');
+    expect(markup).not.toMatch(/\b(?:src|href)="(?!data:)/);
+    expect(markup).not.toContain('integrity=');
+    expect(markup).not.toContain('crossorigin=');
     expect(EXPORT_TRANSCRIPT_RENDERER_VERSION).toMatch(
       /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?\+[a-f0-9]{16}$/,
     );
-    // The JS renderer and the CSS stylesheet each carry their own SRI digest.
-    expect(html.match(/integrity="sha384-[A-Za-z0-9+/]{64}"/g)).toHaveLength(2);
-    expect(html).toContain('crossorigin="anonymous"');
-    expect(html).not.toContain('unpkg.com');
     expect(html).not.toContain('type="importmap"');
     expect(html).not.toContain('type="module"');
-    expect(html.length).toBeLessThan(500_000);
     expect(html).not.toContain('id="chat-data"');
     expect(html).not.toContain('session-secret');
     expect(html).not.toContain('/home/alice');
@@ -629,11 +641,6 @@ describe('HTML export formatter', () => {
     expect(secondNonce).toBeTruthy();
     expect(secondNonce).not.toBe(nonce);
     expect(html).toContain(`nonce="${nonce}"`);
-    const stylesheetLink =
-      html.match(/<link\s+rel="stylesheet"[\s\S]*?\/>/)?.[0] ?? '';
-    expect(stylesheetLink).not.toBe('');
-    expect(stylesheetLink).toContain(`nonce="${nonce}"`);
-    expect(stylesheetLink).toMatch(/integrity="sha384-[A-Za-z0-9+/]{64}"/);
   });
 
   it('still renders a legacy V1 envelope', () => {

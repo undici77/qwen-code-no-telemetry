@@ -73,12 +73,9 @@ export function buildWebShellCsp(
     : "frame-ancestors 'none'";
   // PDF attachments use blob URLs; live previews pin their own child source.
   const frameSrc = 'frame-src http: https: blob:';
-  const connectSrc = [
-    "connect-src 'self'",
-    ...connectOrigins,
-    'https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/export-renderer/',
-    'https://unpkg.com/@qwen-code/',
-  ].join(' ');
+  // [no-telemetry fork] no export-renderer CDN origins: exports carry their
+  // renderer inline (NO_TELEMETRY_GUIDELINES.md §23).
+  const connectSrc = ["connect-src 'self'", ...connectOrigins].join(' ');
   return [...WEB_SHELL_CSP_DIRECTIVES, connectSrc, frameSrc, fa].join('; ');
 }
 

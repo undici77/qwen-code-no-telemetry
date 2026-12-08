@@ -4996,8 +4996,8 @@ describe('createServeApp', () => {
           .find((directive: string) => directive.startsWith('connect-src '));
         expect(connect).toBe(
           clientMcpOverWs
-            ? "connect-src 'self' http://127.0.0.1:47821 https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/export-renderer/ https://unpkg.com/@qwen-code/"
-            : "connect-src 'self' https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/export-renderer/ https://unpkg.com/@qwen-code/",
+            ? "connect-src 'self' http://127.0.0.1:47821"
+            : "connect-src 'self'",
         );
       },
     );
@@ -5075,7 +5075,7 @@ describe('createServeApp', () => {
         'evil.example',
       );
       expect(bracketed.headers['content-security-policy']).toContain(
-        "connect-src 'self' https://qwen-code-assets.oss-cn-hangzhou.aliyuncs.com/export-renderer/ https://unpkg.com/@qwen-code/;",
+        "connect-src 'self';",
       );
 
       // The mixed shape is the one that broke functionally, not just by

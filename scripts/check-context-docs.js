@@ -414,6 +414,10 @@ const TAGGED = [
   'packages/core/src/tools/artifact/create-publisher.ts',
   'packages/core/src/tools/artifact/artifact-tool.ts',
   'packages/harness/core/src/telemetry/telemetry.ts',
+  'packages/cli/src/ui/utils/export/inline-export-renderer.ts',
+  'packages/cli/src/ui/utils/export/formatters/html.ts',
+  'packages/cli/src/serve/web-shell-static.ts',
+  'packages/web-shell/client/components/artifacts/artifactUtils.ts',
 ];
 const tagCount = (f) => (read(f).match(/\[no-telemetry fork\]/g) ?? []).length;
 for (const f of TAGGED) {
@@ -785,6 +789,26 @@ check(
       .join(',') ===
       'routify-online.alibaba-inc.com,routify-pub.alibaba-inc.com,routify.alibaba-inc.com',
   'a new host receiving the session id is a decision to record, not a merge default',
+);
+// §23: an HTML export must not load its renderer from a CDN when opened.
+check(
+  '§23 HTML export inlines its renderer',
+  /return inlineExportRenderer\(/.test(
+    read('packages/cli/src/ui/utils/export/formatters/html.ts'),
+  ),
+  'exports would load the renderer from a CDN, telling it the viewer IP and when the file was opened',
+);
+check(
+  '§23 Web Shell CSP grants no export-renderer CDN origin',
+  !/aliyuncs\.com|unpkg\.com/.test(
+    read('packages/cli/src/serve/web-shell-static.ts'),
+  ),
+);
+check(
+  '§23 Web Shell export preview skips an inline renderer instead of rejecting it',
+  /!asset\.hasAttribute\(attribute\)/.test(
+    read('packages/web-shell/client/components/artifacts/artifactUtils.ts'),
+  ),
 );
 
 // ── Dependencies: no OpenTelemetry in any manifest, lockfile or install ─────

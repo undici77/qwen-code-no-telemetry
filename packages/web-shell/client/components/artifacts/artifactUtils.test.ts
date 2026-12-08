@@ -615,6 +615,25 @@ describe('artifactUtils', () => {
     }
   });
 
+  // [no-telemetry fork] NO_TELEMETRY_GUIDELINES.md §23.
+  it('previews an export with an inline renderer without fetching anything', async () => {
+    const html = `<style nonce="n" id="transcript-stylesheet">.inline-export{}</style>
+      <script id="transcript-document" type="application/json">{}</script>
+      <script nonce="n" id="transcript-renderer">window.inlineExportRenderer = 1;</script>`;
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    const preview = await loadArtifactPreviewDocument(
+      html,
+      'Export',
+      new AbortController().signal,
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(preview).toContain('window.inlineExportRenderer = 1;');
+    expect(preview).toContain('.inline-export{}');
+  });
+
   it('loads content-addressed OSS export resources only when the URL hash matches SRI', async () => {
     vi.stubGlobal('__WEB_SHELL_VERSION__', '0.23.4');
     const integrity = `sha384-${'a'.repeat(64)}`;

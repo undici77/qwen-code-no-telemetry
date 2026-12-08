@@ -35,6 +35,7 @@ This file is the policy and the merge runbook. The per-patch reference and the r
 |20|Main-Chat Tool Declarations Are Built Outside Agent Frames|`fork-docs/telemetry-timing-and-defaults.md`|
 |21|License Notice (Apache-2.0)|this file|
 |22|Vendored Harness Tree Exclusion|this file; detail `.qwen/rules/fork-vendored-harness.md`|
+|23|HTML Export Renderer Is Inlined|this file|
 
 Before changing any prose here, run `node scripts/check-doc-split.mjs <old.md> <new.md>...` against the old text: it proves every line survived.
 
@@ -288,6 +289,13 @@ Every successful merge REQUIRES:
 
     v0.28.4 case: the MS Teams channel brought `@microsoft/agents-hosting`, `@microsoft/agents-telemetry` and `@azure/msal-node`. The first pass passed every gate; only a later read of `msal-common` found the `x-client-SKU/VER/OS/CPU` and `x-client-current/last-telemetry` fields sent on token requests.
 
+22. **HTML EXPORT INLINE CHECK** ⚠️ See Section 23: an export must not reference a renderer URL.
+
+    ```bash
+    cd packages/cli && npx vitest run src/ui/utils/export/inline-export-renderer.test.ts src/ui/utils/export/formatters/html.test.ts
+    grep -n "aliyuncs\|unpkg" packages/cli/src/serve/web-shell-static.ts   # zero lines
+    ```
+
 ---
 
 ## 4. Versioning Strategy: Two-Layer Approach
@@ -440,4 +448,18 @@ grep -n "opentelemetry" packages/harness/core/package.json   # zero lines
 grep -n "DEFAULT_TELEMETRY_ENDPOINT = ''" packages/harness/core/src/telemetry/telemetry.ts
 npm run check:context                                        # asserts all of the above
 ```
+
+---
+
+## 23. HTML Export Renderer Is Inlined
+
+Upstream's export template (`packages/web-templates/src/export-html`) references its renderer JS and CSS by URL: since v0.29.7 a content-hashed object on `qwen-code-assets.oss-cn-hangzhou.aliyuncs.com`, before that `unpkg.com`. Opening an exported HTML file, or previewing one in Web Shell, then makes the browser fetch both files, which tells that host the viewer's IP and when the export was read. No transcript data travels, but it is a contact the user never asked for.
+
+**The fork patch** is `packages/cli/src/ui/utils/export/inline-export-renderer.ts`, called once, last, in `formatters/html.ts`. It swaps the `<link id="transcript-stylesheet">` and `<script id="transcript-renderer">` tags for inline `<style>`/`<script>` elements carrying the same nonce. The bytes come from the renderer files the build already ships (beside `dist/cli.js` in the bundle, `packages/web-templates/src/export-html/dist/` in the workspace) and must hash to the template's own SRI digests. Any mismatch, missing file, or a `</script`, `<!--` or `</style` sequence fails the export: **never fall back to the URL.** Exports grow by about 4 MB. The template's CSP is nonce-based, so it permits the inline elements unchanged.
+
+**Web Shell**: the export preview skips a renderer element without a `src`/`href`, and `buildWebShellCsp` grants no export-renderer CDN origin, so the browser refuses the preview's fetch for older CDN-referencing exports. The VS Code webview and desktop CSPs never granted them.
+
+**Delegated builds** (`QWEN_EXPORT_RENDERER_IDENTITY`) pin another version's published renderer; the local bytes cannot match its SRI, so such a build cannot export HTML. The fork never sets these variables.
+
+**On merge**: if upstream changes the two tag ids, the template shape, or moves the renderer files, the inline step throws and the tests fail; re-derive it, do not restore the URL. `check:context` asserts the call site, the CSP and the preview skip.
 

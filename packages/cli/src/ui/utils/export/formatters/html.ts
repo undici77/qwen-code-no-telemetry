@@ -22,6 +22,7 @@ import {
   type ExportTranscriptDocumentV2,
 } from '../export-transcript-document.js';
 import { escapeJsonForHtmlScriptData } from '../html-script-data.js';
+import { inlineExportRenderer } from '../inline-export-renderer.js';
 
 export function injectDocumentIntoHtmlTemplate(
   template: string,
@@ -68,9 +69,17 @@ function renderValidatedExportTranscriptDocumentToHtml(
   }
   const nonce = randomBytes(16).toString('base64url');
   const template = injectDocumentNonce(EXPORT_TRANSCRIPT_HTML_TEMPLATE, nonce);
-  return escapedJsonData !== undefined
-    ? injectEscapedJsonScript(template, 'transcript-document', escapedJsonData)
-    : injectDocumentIntoHtmlTemplate(template, document);
+  // [no-telemetry fork] inline the renderer last, so no CDN is contacted when
+  // the export is opened (NO_TELEMETRY_GUIDELINES.md §23).
+  return inlineExportRenderer(
+    escapedJsonData !== undefined
+      ? injectEscapedJsonScript(
+          template,
+          'transcript-document',
+          escapedJsonData,
+        )
+      : injectDocumentIntoHtmlTemplate(template, document),
+  );
 }
 
 function injectDocumentNonce(template: string, nonce: string): string {

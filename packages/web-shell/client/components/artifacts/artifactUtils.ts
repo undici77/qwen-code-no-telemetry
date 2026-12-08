@@ -510,7 +510,9 @@ async function buildArtifactPreviewBody(
         const asset = doc.querySelector(selector);
         const url = asset?.getAttribute(attribute) ?? '';
         const integrity = asset?.getAttribute('integrity') ?? '';
-        if (!asset) return;
+        // [no-telemetry fork] exports carry their renderer inline
+        // (NO_TELEMETRY_GUIDELINES.md §23): nothing to fetch.
+        if (!asset || !asset.hasAttribute(attribute)) return;
         if (!/^sha384-[A-Za-z0-9+/]{64}$/.test(integrity)) {
           throw new Error(
             'Unsupported export preview resource; use an export matching the current Web Shell version.',
