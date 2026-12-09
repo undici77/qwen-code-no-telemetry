@@ -13,19 +13,15 @@ export default defineConfig({
     minify: true,
     target: 'es2018',
     lib: {
-      entry: join(__dirname, 'src/App.tsx'),
+      // [no-telemetry fork] fork entry bundles html2canvas (§24).
+      entry: join(__dirname, 'src/fork-entry.ts'),
       name: 'InsightApp',
       fileName: () => 'main.js',
       formats: ['iife'],
     },
     rollupOptions: {
-      external: ['react', 'react-dom', 'react-dom/client'],
+      // [no-telemetry fork] React is bundled, not read from a CDN global (§24).
       output: {
-        globals: {
-          react: 'React',
-          'react-dom': 'ReactDOM',
-          'react-dom/client': 'ReactDOM',
-        },
         assetFileNames: (assetInfo) => {
           if (assetInfo.name === 'style.css') return 'main.css';
           return assetInfo.name;

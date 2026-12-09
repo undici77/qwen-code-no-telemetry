@@ -418,6 +418,9 @@ const TAGGED = [
   'packages/cli/src/ui/utils/export/formatters/html.ts',
   'packages/cli/src/serve/web-shell-static.ts',
   'packages/web-shell/client/components/artifacts/artifactUtils.ts',
+  'packages/cli/src/services/insight/generators/TemplateRenderer.ts',
+  'packages/web-templates/src/insight/vite.config.mjs',
+  'packages/web-templates/src/insight/src/fork-entry.ts',
 ];
 const tagCount = (f) => (read(f).match(/\[no-telemetry fork\]/g) ?? []).length;
 for (const f of TAGGED) {
@@ -803,6 +806,27 @@ check(
   !/aliyuncs\.com|unpkg\.com/.test(
     read('packages/cli/src/serve/web-shell-static.ts'),
   ),
+);
+check(
+  '§24 insight report loads no script from a CDN',
+  !/<script[^>]*\ssrc=/.test(
+    read('packages/cli/src/services/insight/generators/TemplateRenderer.ts'),
+  ),
+  'the report would contact unpkg/jsdelivr every time it is opened',
+);
+check(
+  '§24 insight build bundles React and html2canvas',
+  (() => {
+    const vite = read('packages/web-templates/src/insight/vite.config.mjs');
+    return (
+      !/external:/.test(vite) &&
+      vite.includes("'src/fork-entry.ts'") &&
+      /import html2canvas from 'html2canvas'/.test(
+        read('packages/web-templates/src/insight/src/fork-entry.ts'),
+      )
+    );
+  })(),
+  'React externalized or html2canvas dropped means the report needs a CDN again',
 );
 check(
   '§23 Web Shell export preview skips an inline renderer instead of rejecting it',

@@ -36,6 +36,7 @@ This file is the policy and the merge runbook. The per-patch reference and the r
 |21|License Notice (Apache-2.0)|this file|
 |22|Vendored Harness Tree Exclusion|this file; detail `.qwen/rules/fork-vendored-harness.md`|
 |23|HTML Export Renderer Is Inlined|this file|
+|24|Insight Report Bundles Its Libraries|this file|
 
 Before changing any prose here, run `node scripts/check-doc-split.mjs <old.md> <new.md>...` against the old text: it proves every line survived.
 
@@ -294,6 +295,7 @@ Every successful merge REQUIRES:
     ```bash
     cd packages/cli && npx vitest run src/ui/utils/export/inline-export-renderer.test.ts src/ui/utils/export/formatters/html.test.ts
     grep -n "aliyuncs\|unpkg" packages/cli/src/serve/web-shell-static.ts   # zero lines
+    cd packages/cli && npx vitest run src/services/insight/generators/insight-offline.test.ts   # §24
     ```
 
 ---
@@ -462,4 +464,16 @@ Upstream's export template (`packages/web-templates/src/export-html`) references
 **Delegated builds** (`QWEN_EXPORT_RENDERER_IDENTITY`) pin another version's published renderer; the local bytes cannot match its SRI, so such a build cannot export HTML. The fork never sets these variables.
 
 **On merge**: if upstream changes the two tag ids, the template shape, or moves the renderer files, the inline step throws and the tests fail; re-derive it, do not restore the URL. `check:context` asserts the call site, the CSP and the preview skip.
+
+---
+
+## 24. Insight Report Bundles Its Libraries
+
+Upstream's `/insight` report (`packages/cli/src/services/insight/generators/TemplateRenderer.ts`) loaded React and ReactDOM from `unpkg.com` (floating `@18`) and Chart.js and html2canvas from `cdn.jsdelivr.net` whenever the HTML file was opened: a third-party contact, and unpinned code running beside the user's report data.
+
+**The fork patch**: the four `<script src>` tags are removed. `packages/web-templates/src/insight/vite.config.mjs` no longer externalizes React, so the workspace's React 19 is bundled into `INSIGHT_JS` (every source file imports `React`, so the classic JSX runtime still resolves). The vite entry is the fork-owned `src/fork-entry.ts`, which bundles html2canvas for "Share as Card" and sets `window.html2canvas`, leaving upstream's `App.tsx` untouched. Chart.js was never used and is simply dropped.
+
+**New dependency**: `html2canvas` 1.4.1, exact, a devDependency of `@qwen-code/web-templates` (same version the CDN served), plus `css-line-break`, `text-segmentation`, `utrie` and `base64-arraybuffer`; all MIT, no install scripts. Audited per §3 item 21: the only request html2canvas can issue is an XHR through its `proxy` option, which the report never passes; its other `XMLHttpRequest` uses are feature probes and `navigator.userAgent` is read locally.
+
+**On merge**: if upstream re-adds a CDN tag, re-externalizes React, or renames the entry, `check:context` and `insight-offline.test.ts` fail. Re-apply the bundling; never restore a CDN URL.
 

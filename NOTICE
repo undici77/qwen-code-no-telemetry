@@ -26,4 +26,6 @@ Changes made to the upstream files (Apache-2.0 section 4(b)); the exact list is
   it is left inert.
 - HTML chat exports carry their renderer inline, so opening one contacts no
   CDN; the Web Shell CSP grants no export-renderer CDN origin.
+- The /insight report bundles React and html2canvas instead of loading them
+  (and an unused Chart.js) from CDNs.
 - Fork README, install scripts and documentation.
