@@ -18033,6 +18033,7 @@ describe('CoreToolScheduler shell-tool promote integration (#3831 PR-2)', () => 
 
     const tool = new TestShellTool({
       getShellDefaultTimeoutMs: () => undefined,
+      getDisabledTools: () => new Set(),
     } as unknown as Config);
     const { scheduler, onAllToolCallsComplete, onToolCallsUpdate } =
       schedulerWithCallbacks(

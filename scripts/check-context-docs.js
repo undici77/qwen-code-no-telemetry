@@ -796,7 +796,9 @@ check(
 // §23: an HTML export must not load its renderer from a CDN when opened.
 check(
   '§23 HTML export inlines its renderer',
-  /return inlineExportRenderer\(/.test(
+  // The nonced template is inlined before the document is split in, so the
+  // string and the streamed-chunk (`finishChunks`) exports are both covered.
+  /const template = inlineExportRenderer\(\s*injectDocumentNonce\(EXPORT_TRANSCRIPT_HTML_TEMPLATE, nonce\),?\s*\);/.test(
     read('packages/cli/src/ui/utils/export/formatters/html.ts'),
   ),
   'exports would load the renderer from a CDN, telling it the viewer IP and when the file was opened',
