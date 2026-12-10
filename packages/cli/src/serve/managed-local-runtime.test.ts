@@ -258,41 +258,16 @@ describe.skipIf(process.platform === 'win32')(
       ).rejects.toThrow('requires local Java 21');
       expect(download).not.toHaveBeenCalled();
     });
-    it('downloads a missing default runtime and then uses it offline without replacing corrupt cache contents', async () => {
+    // [no-telemetry fork] §25: upstream downloads the Managed server JAR here.
+    it('never downloads a missing default runtime', async () => {
       const selected = await createJava('local-java');
       vi.stubEnv('JAVA_HOME', selected.home);
-      const jar = Buffer.from('504b030401020304', 'hex');
-      const digest = createHash('sha256').update(jar).digest('hex');
-      const download = vi.fn(
-        async (url: string) =>
-          new Response(
-            url.endsWith('.sha256')
-              ? `${digest}  qwen-managed-agent-server-0.25.3.jar\n`
-              : jar,
-          ),
-      );
+      const download = vi.fn();
       vi.stubGlobal('fetch', download);
-      const entry = path.join(directory, 'cli.js');
-      const runtime = await resolveManagedLocalRuntime(entry);
-      expect(runtime.java).toBe(selected.executable);
-      expect(runtime.serverJar).toBe(
-        path.join(
-          directory,
-          'home',
-          'managed-runtime',
-          '0.25.3',
-          `${process.platform}-${process.arch}`,
-          'server.jar',
-        ),
-      );
-      expect(download).toHaveBeenCalledTimes(2);
-      download.mockRejectedValue(new Error('offline'));
-      expect(await resolveManagedLocalRuntime(entry)).toEqual(runtime);
-      await writeFile(runtime.serverJar, 'corrupt cached server');
-      await expect(resolveManagedLocalRuntime(entry)).rejects.toThrow(
-        'checksum mismatch',
-      );
-      expect(download).toHaveBeenCalledTimes(2);
+      await expect(
+        resolveManagedLocalRuntime(path.join(directory, 'cli.js')),
+      ).rejects.toThrow('this no-telemetry build never downloads it');
+      expect(download).not.toHaveBeenCalled();
     });
     it.each([
       { ...process.versions, node: '21.7.3' },

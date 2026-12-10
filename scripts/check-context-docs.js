@@ -421,6 +421,7 @@ const TAGGED = [
   'packages/cli/src/services/insight/generators/TemplateRenderer.ts',
   'packages/web-templates/src/insight/vite.config.mjs',
   'packages/web-templates/src/insight/src/fork-entry.ts',
+  'packages/cli/src/serve/managed-local-runtime.ts',
 ];
 const tagCount = (f) => (read(f).match(/\[no-telemetry fork\]/g) ?? []).length;
 for (const f of TAGGED) {
@@ -835,6 +836,46 @@ check(
   /!asset\.hasAttribute\(attribute\)/.test(
     read('packages/web-shell/client/components/artifacts/artifactUtils.ts'),
   ),
+);
+
+// §25: `qwen serve --managed` must never download upstream's Managed server
+// JAR. The download module stays (upstream-owned) but nothing may call it.
+check(
+  '§25 Managed runtime resolver refuses to download',
+  (() => {
+    const src = read('packages/cli/src/serve/managed-local-runtime.ts');
+    return (
+      src.includes('this no-telemetry build never downloads it') &&
+      !src.includes('installManagedLocalRuntime')
+    );
+  })(),
+  'qwen serve --managed would fetch a prebuilt JAR from Alibaba CDN / GitHub',
+);
+check(
+  '§25 no production code imports managed-local-download',
+  (() => {
+    try {
+      return !execFileSync(
+        'git',
+        [
+          'grep',
+          '-l',
+          'managed-local-download',
+          '--',
+          'packages/*.ts',
+          'packages/*.tsx',
+          'packages/*.js',
+          'packages/*.mjs',
+          ':!*.test.ts',
+          ':!packages/harness/*',
+        ],
+        { encoding: 'utf8', maxBuffer: LIST_BUFFER },
+      ).trim();
+    } catch (error) {
+      return error.status === 1; // git grep: no match
+    }
+  })(),
+  'a new caller re-opens the JAR download',
 );
 
 // ── Dependencies: no OpenTelemetry in any manifest, lockfile or install ─────

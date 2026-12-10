@@ -12,7 +12,6 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { Storage } from '@qwen-code/qwen-code-core/config/storage.js';
 import { getCliVersion } from '../utils/version.js';
-import { installManagedLocalRuntime } from './managed-local-download.js';
 
 export interface ManagedLocalRuntime {
   java: string;
@@ -108,7 +107,13 @@ export async function resolveManagedLocalRuntime(
           throw installedError;
         }
         systemJava = await resolveSystemJava();
-        await installManagedLocalRuntime(version, target, installed);
+        // [no-telemetry fork] NO_TELEMETRY_GUIDELINES.md §25: never download
+        // upstream's prebuilt Managed server JAR (Alibaba CDN first, then
+        // GitHub). The user supplies the runtime, or `--managed` stops here.
+        throw new Error(
+          `Managed runtime for CLI ${version}, ${target} is not installed, and this no-telemetry build never downloads it. ` +
+            `Install a managed-runtime payload you trust into ${installed}, or set QWEN_MANAGED_LOCAL_RUNTIME_DIR to its directory.`,
+        );
       }
     }
   }

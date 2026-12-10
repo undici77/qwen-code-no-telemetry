@@ -37,6 +37,7 @@ This file is the policy and the merge runbook. The per-patch reference and the r
 |22|Vendored Harness Tree Exclusion|this file; detail `.qwen/rules/fork-vendored-harness.md`|
 |23|HTML Export Renderer Is Inlined|this file|
 |24|Insight Report Bundles Its Libraries|this file|
+|25|Managed Server JAR Is Never Downloaded|this file|
 
 Before changing any prose here, run `node scripts/check-doc-split.mjs <old.md> <new.md>...` against the old text: it proves every line survived.
 
@@ -298,6 +299,13 @@ Every successful merge REQUIRES:
     cd packages/cli && npx vitest run src/services/insight/generators/insight-offline.test.ts   # §24
     ```
 
+23. **MANAGED JAR DOWNLOAD CHECK** ⚠️ See Section 25: `qwen serve --managed` must not download its server.
+
+    ```bash
+    grep -n "installManagedLocalRuntime" packages/cli/src/serve/managed-local-runtime.ts   # zero lines
+    cd packages/cli && npx vitest run src/serve/managed-local-runtime.test.ts
+    ```
+
 ---
 
 ## 4. Versioning Strategy: Two-Layer Approach
@@ -476,4 +484,16 @@ Upstream's `/insight` report (`packages/cli/src/services/insight/generators/Temp
 **New dependency**: `html2canvas` 1.4.1, exact, a devDependency of `@qwen-code/web-templates` (same version the CDN served), plus `css-line-break`, `text-segmentation`, `utrie` and `base64-arraybuffer`; all MIT, no install scripts. Audited per §3 item 21: the only request html2canvas can issue is an XHR through its `proxy` option, which the report never passes; its other `XMLHttpRequest` uses are feature probes and `navigator.userAgent` is read locally.
 
 **On merge**: if upstream re-adds a CDN tag, re-externalizes React, or renames the entry, `check:context` and `insight-offline.test.ts` fail. Re-apply the bundling; never restore a CDN URL.
+
+---
+
+## 25. Managed Server JAR Is Never Downloaded
+
+`qwen serve --managed` (off by default) runs the Java `packages/managed-agent-server` beside the daemon on loopback. Upstream's `resolveManagedLocalRuntime()` (`packages/cli/src/serve/managed-local-runtime.ts`) downloads `qwen-managed-agent-server-<version>.jar` and its `.sha256` on first use when no runtime is installed, trying `qwen-code-assets.oss-cn-hangzhou.aliyuncs.com` first and GitHub releases second. That tells Alibaba's CDN the user's IP and CLI version, and it runs a prebuilt binary that this tree did not build, so nothing the fork audits in the Java source vouches for it.
+
+**The fork patch**: the resolver throws where it used to call `installManagedLocalRuntime()`, naming the directory to install into and `QWEN_MANAGED_LOCAL_RUNTIME_DIR`. A runtime the user supplies (that variable, a `managed-runtime/` directory beside the CLI entry, or the cache directory) is still validated and used. `managed-local-download.ts` stays as upstream wrote it, with no caller.
+
+The Java server's own OpenTelemetry tracing is off by default, and the CLI strips every `QWEN_MANAGED_AGENT_*` and `SPRING_*` variable before starting it, so tracing cannot be switched on from the user's shell. It is still a third-party binary: auditing it is the user's call when they choose to install one.
+
+**On merge**: if upstream renames the resolver or adds another caller of the download module, `check:context` fails (it asserts the refusal and that no production file imports `managed-local-download`). Re-apply the refusal; never restore the download.
 
