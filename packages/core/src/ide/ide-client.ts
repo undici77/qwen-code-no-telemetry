@@ -19,10 +19,8 @@ import {
 import { getIdeProcessInfo } from './process-utils.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { type AnyObjectSchema } from '@modelcontextprotocol/sdk/server/zod-compat.js';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { IDE_REQUEST_TIMEOUT_MS } from './constants.js';
@@ -52,15 +50,9 @@ export enum IDEConnectionStatus {
   Connecting = 'connecting',
 }
 
-type StdioConfig = {
-  command: string;
-  args: string[];
-};
-
 type ConnectionConfig = {
   port?: string;
   authToken?: string;
-  stdio?: StdioConfig;
 };
 
 type IdeConnectionConfig = ConnectionConfig & {
@@ -74,11 +66,6 @@ type ParsedConnectionLockFile = {
   fullPath: string;
   mtimeMs: number;
   parsed: IdeConnectionConfig;
-};
-
-type LegacyConnectionConfigResult = {
-  config: IdeConnectionConfig;
-  source: 'pid' | 'env-port';
 };
 
 function getRealPath(path: string): string {
@@ -123,7 +110,7 @@ export class IdeClient {
       IdeClient.instancePromise = (async () => {
         const client = new IdeClient();
         // The process walk spawns `ps` per ancestor. Only VS Code terminals
-        // need it (detectIde and legacy pid-file discovery), so skip it elsewhere.
+        // need it (detectIde), so skip it elsewhere.
         if (process.env['TERM_PROGRAM'] === 'vscode') {
           client.ideProcessInfo = await getIdeProcessInfo();
         }
@@ -184,28 +171,17 @@ export class IdeClient {
       return;
     }
 
-    if (this.connectionConfig) {
-      if (this.connectionConfig.port) {
-        const connected = await this.establishHttpConnection(
-          this.connectionConfig.port,
-          workspacePath,
-        );
-        if (connected) {
-          return;
-        }
-        const fallbackConnected = await this.tryFallbackPorts();
-        if (fallbackConnected) {
-          return;
-        }
+    if (this.connectionConfig?.port) {
+      const connected = await this.establishHttpConnection(
+        this.connectionConfig.port,
+        workspacePath,
+      );
+      if (connected) {
+        return;
       }
-      if (this.connectionConfig.stdio) {
-        const connected = await this.establishStdioConnection(
-          this.connectionConfig.stdio,
-          workspacePath,
-        );
-        if (connected) {
-          return;
-        }
+      const fallbackConnected = await this.tryFallbackPorts();
+      if (fallbackConnected) {
+        return;
       }
     }
 
@@ -219,17 +195,6 @@ export class IdeClient {
     if (portFromEnv && !this.workspaceRejectedPorts.has(portFromEnv)) {
       const connected = await this.establishHttpConnection(
         portFromEnv,
-        envConnectionWorkspacePath,
-      );
-      if (connected) {
-        return;
-      }
-    }
-
-    const stdioConfigFromEnv = this.getStdioConfigFromEnv();
-    if (stdioConfigFromEnv) {
-      const connected = await this.establishStdioConnection(
-        stdioConfigFromEnv,
         envConnectionWorkspacePath,
       );
       if (connected) {
@@ -622,35 +587,6 @@ export class IdeClient {
     return port;
   }
 
-  private getStdioConfigFromEnv(): StdioConfig | undefined {
-    const command = process.env['QWEN_CODE_IDE_SERVER_STDIO_COMMAND'];
-    if (!command) {
-      return undefined;
-    }
-
-    const argsStr = process.env['QWEN_CODE_IDE_SERVER_STDIO_ARGS'];
-    let args: string[] = [];
-    if (argsStr) {
-      try {
-        const parsedArgs = JSON.parse(argsStr);
-        if (Array.isArray(parsedArgs)) {
-          args = parsedArgs;
-        } else {
-          debugLogger.error(
-            'QWEN_CODE_IDE_SERVER_STDIO_ARGS must be a JSON array string.',
-          );
-        }
-      } catch (e) {
-        debugLogger.error(
-          'Failed to parse QWEN_CODE_IDE_SERVER_STDIO_ARGS:',
-          e,
-        );
-      }
-    }
-
-    return { command, args };
-  }
-
   private async getConnectionConfigFromFile(): Promise<
     IdeConnectionConfig | undefined
   > {
@@ -672,26 +608,8 @@ export class IdeClient {
           `Ignoring IDE env lock file: workspace "${config.workspacePath}" does not match cwd "${cwd}".`,
         );
       } catch (_) {
-        // Fall through to legacy discovery.
+        // Fall through to scanning the global IDE lock directory.
       }
-    }
-
-    // Legacy discovery for VSCode extension < v0.5.1.
-    const legacyResult = await this.getLegacyConnectionConfig(portFromEnv);
-    if (legacyResult) {
-      const legacyConfig = legacyResult.config;
-      if (IdeClient.matchesCurrentWorkspace(legacyConfig, cwd)) {
-        return legacyConfig;
-      }
-      if (legacyConfig.port) {
-        this.workspaceRejectedPorts.add(legacyConfig.port);
-      }
-      if (legacyResult.source === 'env-port' && portFromEnv) {
-        this.workspaceRejectedPorts.add(portFromEnv);
-      }
-      debugLogger.debug(
-        `Ignoring legacy IDE connection config: workspace "${legacyConfig.workspacePath}" does not match cwd "${cwd}".`,
-      );
     }
 
     const ideDir = Storage.getGlobalIdeDir();
@@ -707,48 +625,6 @@ export class IdeClient {
         this.workspaceRejectedPorts.add(config.port);
       }
     }
-    return undefined;
-  }
-
-  // Legacy connection files were written in the global temp directory.
-  private async getLegacyConnectionConfig(
-    portFromEnv?: string,
-  ): Promise<LegacyConnectionConfigResult | undefined> {
-    if (this.ideProcessInfo) {
-      try {
-        const portFile = path.join(
-          os.tmpdir(),
-          `qwen-code-ide-server-${this.ideProcessInfo.pid}.json`,
-        );
-        const portFileContents = await fs.promises.readFile(portFile, 'utf8');
-        return {
-          config: JSON.parse(portFileContents) as IdeConnectionConfig,
-          source: 'pid',
-        };
-      } catch (_) {
-        // For older/newer extension versions, the file name matches the pattern
-        // /^qwen-code-ide-server-${pid}-\d+\.json$/. If multiple IDE
-        // windows are open, multiple files matching the pattern are expected to
-        // exist.
-      }
-    }
-
-    if (portFromEnv) {
-      try {
-        const portFile = path.join(
-          os.tmpdir(),
-          `qwen-code-ide-server-${portFromEnv}.json`,
-        );
-        const portFileContents = await fs.promises.readFile(portFile, 'utf8');
-        return {
-          config: JSON.parse(portFileContents) as IdeConnectionConfig,
-          source: 'env-port',
-        };
-      } catch (_) {
-        // Ignore and fall through.
-      }
-    }
-
     return undefined;
   }
 
@@ -1104,40 +980,6 @@ export class IdeClient {
       return true;
     } catch (error) {
       debugLogger.debug(`HTTP connection to ${host}:${port} failed:`, error);
-      if (transport) {
-        try {
-          await transport.close();
-        } catch (closeError) {
-          debugLogger.debug('Failed to close transport:', closeError);
-        }
-      }
-      return false;
-    }
-  }
-
-  private async establishStdioConnection(
-    { command, args }: StdioConfig,
-    workspacePath: string | undefined,
-  ): Promise<boolean> {
-    let transport: StdioClientTransport | undefined;
-    try {
-      debugLogger.debug('Attempting to connect to IDE via stdio');
-      this.client = new Client({
-        name: 'stdio-client',
-        // TODO(#3487): use the CLI version here.
-        version: '1.0.0',
-      });
-
-      transport = new StdioClientTransport({
-        command,
-        args,
-      });
-      await this.client.connect(transport);
-      this.registerClientHandlers(workspacePath);
-      await this.discoverTools();
-      this.setState(IDEConnectionStatus.Connected);
-      return true;
-    } catch (_error) {
       if (transport) {
         try {
           await transport.close();
