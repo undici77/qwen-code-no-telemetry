@@ -422,6 +422,7 @@ const TAGGED = [
   'packages/web-templates/src/insight/vite.config.mjs',
   'packages/web-templates/src/insight/src/fork-entry.ts',
   'packages/cli/src/serve/managed-local-runtime.ts',
+  'packages/cli/vitest.config.ts',
 ];
 const tagCount = (f) => (read(f).match(/\[no-telemetry fork\]/g) ?? []).length;
 for (const f of TAGGED) {

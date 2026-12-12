@@ -17,13 +17,11 @@ import {
 } from '../agents/runtime/agent-context.js';
 import { logWorkflowKeyword } from '../telemetry/loggers.js';
 import { LoopType, WorkflowKeywordEvent } from '../telemetry/types.js';
-
 import {
   captureHookExecutionOwner,
   runWithHookExecutionOwner,
   type HookExecutionOwner,
 } from '../hooks/hook-execution-context.js';
-
 // External dependencies
 import type {
   Content,
@@ -5153,7 +5151,7 @@ export class LlmClient {
       // via the `compressed → ChatCompressed` bridge in turn.ts. Manual /compress
       // still calls tryCompressChat directly for the full reset (env refresh +
       // forceFullIdeContext flip).
-      const model = options?.modelOverride ?? this.config.getModel();
+      let model = options?.modelOverride ?? this.config.getModel();
       const sessionTokenLimit = this.config.getSessionTokenLimit();
       if (sessionTokenLimit > 0) {
         // An exact `\0` full-turn route selector resolves to its route before
@@ -5825,6 +5823,7 @@ export class LlmClient {
       attachedSnapshotSource = requestToSend;
       pushInitiated = true;
       agentOutput.beginResponse();
+      model = options?.modelOverride ?? this.config.getModel();
       const resultStream = turn.run(model, requestToSend, signal);
       let didUpdateIdeContextState = false;
       let steerInputSettled = false;

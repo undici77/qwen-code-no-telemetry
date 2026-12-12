@@ -270,7 +270,14 @@ export default defineConfig({
       ? '25%'
       : undefined,
     include: ['**/*.{test,spec}.?(c|m)[jt]s?(x)', 'config.test.ts'],
-    exclude: ['**/node_modules/**', '**/dist/**', '**/cypress/**'],
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      '**/cypress/**',
+      // [no-telemetry fork] Installs a real global TracerProvider/propagator and
+      // asserts span parenting; the dummy otel layer has neither (§3 item 9, §12).
+      'src/serve/hosted-harness-route-telemetry.test.ts',
+    ],
     // Terminal app: run under node. Only files that need a document (the
     // @testing-library/react renderHook suites and a few DOM-touching UI
     // tests) opt into jsdom with a `// @vitest-environment jsdom` control

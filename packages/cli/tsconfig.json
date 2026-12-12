@@ -84,6 +84,8 @@
   "exclude": [
     "node_modules",
     "dist",
+    // [no-telemetry fork] imports @opentelemetry/api, removed here (§3 item 9, §12).
+    "src/serve/hosted-harness-route-telemetry.test.ts",
     // TODO(5691): Fix type errors and remove excludes.
     "src/commands/mcp.test.ts",
     "src/commands/mcp/add.test.ts",

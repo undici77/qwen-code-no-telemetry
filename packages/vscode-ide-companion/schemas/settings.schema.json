@@ -2294,7 +2294,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -2425,7 +2425,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -2556,7 +2556,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -2687,7 +2687,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -2818,7 +2818,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -2949,7 +2949,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -3080,7 +3080,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -3211,7 +3211,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -3342,7 +3342,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -3473,7 +3473,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -3604,7 +3604,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -3735,7 +3735,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -3866,7 +3866,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -3997,7 +3997,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -4128,7 +4128,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -4259,7 +4259,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -4390,7 +4390,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -4521,7 +4521,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -4652,7 +4652,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -4783,7 +4783,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -4914,7 +4914,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -5045,7 +5045,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -5176,7 +5176,7 @@
                       ]
                     },
                     "if": {
-                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\". The hook runs only for tool calls that a deny rule with the same text would deny. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
+                      "description": "A permission rule such as \"Bash(git *)\" or \"Edit(src/**)\", written like a permissions.deny entry. The hook runs only for tool calls the rule matches. Evaluated on PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest and PermissionDenied; on other events a hook with \"if\" never runs.",
                       "type": "string"
                     }
                   },
@@ -5275,7 +5275,7 @@
           "default": false
         },
         "unifiedAgentLoop": {
-          "description": "Run sessions on the shared agent loop. When unset, every surface runs on the shared loop: headless sessions (`-p` and stream-json), ACP sessions (Zed, VS Code, Web Shell, channels), the Ink TUI, OpenTUI, subagents, speculation (the predicted next prompt in the Ink TUI) and the Hosted Harness, which runs its model rounds on it while keeping its journaled tool dispatch. `true` does the same, and `false` keeps OpenTUI, speculation and the Hosted Harness on their own loop. Headless sessions, ACP sessions, the Ink TUI and subagents always run on the shared loop, whatever this setting or the environment variable says, so a subagent of a session kept on its own loop still runs the shared loop. The QWEN_CODE_ENABLE_UNIFIED_AGENT_LOOP environment variable overrides this setting per surface: `1` enables every surface, `0` disables every surface, and a comma-separated list such as `opentui,hosted=0` forces individual surfaces (headless, acp, ink, opentui, agent-core, speculation, hosted). A bare `1`/`0` is only recognized as the whole value, not inside a list; surfaces the list does not name fall back to this setting. A project `.env` or `settings.env` cannot set it.",
+          "description": "Run sessions on the shared agent loop. When unset, every surface runs on the shared loop: headless sessions (`-p` and stream-json), ACP sessions (Zed, VS Code, Web Shell, channels), the Ink TUI, OpenTUI, subagents, speculation (the predicted next prompt in the Ink TUI) and the Hosted Harness, which runs its model rounds on it while keeping its journaled tool dispatch. `true` does the same, and `false` keeps speculation and the Hosted Harness on their own loop. Headless sessions, ACP sessions, the Ink TUI, OpenTUI and subagents always run on the shared loop, whatever this setting or the environment variable says, so a subagent of a session kept on its own loop still runs the shared loop. The QWEN_CODE_ENABLE_UNIFIED_AGENT_LOOP environment variable overrides this setting per surface: `1` enables every surface, `0` disables every surface, and a comma-separated list such as `speculation,hosted=0` forces individual surfaces (headless, acp, ink, opentui, agent-core, speculation, hosted). A bare `1`/`0` is only recognized as the whole value, not inside a list; surfaces the list does not name fall back to this setting. A project `.env` or `settings.env` cannot set it.",
           "type": "boolean"
         },
         "eventBusAgentLoop": {
