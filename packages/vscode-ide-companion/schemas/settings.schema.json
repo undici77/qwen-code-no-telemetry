@@ -32,7 +32,7 @@
         "maxSessions": {
           "description": "Per-workspace cap on concurrent live sessions. New spawn requests beyond this return 503; attaching to an existing session still works. Set to 0 to disable. Honored from user, system, and system-defaults settings only — a workspace settings file must not raise a daemon-wide resource cap; qwen serve --max-sessions wins when passed.",
           "type": "integer",
-          "default": 32,
+          "default": 128,
           "minimum": 0
         },
         "maxConcurrentSubSessionsPerCaller": {
@@ -1405,6 +1405,14 @@
       "description": "Configuration for skills (SKILL.md-based capabilities) exposed to the model.",
       "type": "object",
       "properties": {
+        "listing": {
+          "description": "Tier for the session-start <available_skills> listing. 'names' (default) renders skill names only; descriptions are discovered on demand via the Skill tool's `query` parameter (select:<name> or keywords), cutting the resident listing by ~85%. 'full' renders name + description for every skill as before. Event-driven deltas (skills enabled mid-session or activated by file access) always carry full descriptions in either mode. Options: names, full",
+          "enum": [
+            "names",
+            "full"
+          ],
+          "default": "names"
+        },
         "disabledLevels": {
           "description": "Skill discovery levels to skip entirely. Supported levels are project, user, extension, and bundled. UNION-merged across settings scopes.",
           "type": "array",
@@ -1703,7 +1711,7 @@
               "minimum": 0,
               "maximum": 100,
               "default": 0,
-              "description": "Context-window percentage used as the session-start budget for preloading ordinary deferred tools (bundled built-ins and MCP alike). Defaults to 0, which performs no threshold-based preload; ordinary deferred tools normally stay behind the stable ToolSearch + ToolCall bridge, at the cost of one tool_search round trip before first use. Raise it to N so that, when every eligible deferred schema fits within N% of the context window, all are declared upfront for direct calls with no bridge round trip; otherwise they stay behind the bridge while both bridge tools are registered. Tools demoted by tools.eager are excluded from this preload and stay reachable on demand through that bridge while it is registered; when either bridge tool is unregistered (tools.toolSearch.enabled false denies both; a tool_search or tool_call deny rule removes one) the demoted tools that remain hidden are not offered to the model and cannot be reached through the bridge for that session, and a warning is logged; these bridge and warning rules apply to direct tool mode. In Code Mode, exec lists eager signatures and ALL_TOOLS provides scoped signatures and parameter schemas for deferred tools. Code Mode skips deferred preload and startup reminders. In direct mode they stay registered, so a direct call by their own name is still evaluated and approved normally. Separate paths can still declare deferred tools at 0: tools.visible; the live-history compatibility scan on every tool-set refresh (including resume, MCP discovery, first plan-mode entry, and subagent definition changes); the incomplete-bridge eager fallback; and daemon ACP late registration, which explicitly reveals and pins create_sub_session."
+              "description": "Context-window percentage used as the session-start budget for preloading ordinary deferred tools (bundled built-ins and MCP alike). Defaults to 0, which performs no threshold-based preload; ordinary deferred tools normally stay behind the stable ToolSearch + ToolCall bridge, at the cost of one tool_search round trip before first use. Raise it to N so that, when every eligible deferred schema fits within N% of the context window, all are declared upfront for direct calls with no bridge round trip; otherwise they stay behind the bridge while both bridge tools are registered. Tools demoted by tools.eager are excluded from this preload and stay reachable on demand through that bridge while it is registered; when either bridge tool is unregistered (tools.toolSearch.enabled false denies both; a tool_search or tool_call deny rule removes one) the demoted tools that remain hidden are not offered to the model and cannot be reached through the bridge for that session, and a warning is logged; these bridge and warning rules apply to direct tool mode. In Code Mode, exec lists eager signatures and ALL_TOOLS provides scoped signatures and parameter schemas for deferred tools. Code Mode skips deferred preload and startup reminders. In direct mode they stay registered, so a direct call by their own name is still evaluated and approved normally. Separate paths can still declare deferred tools at 0: tools.visible; the live-history compatibility scan on every tool-set refresh (including resume, MCP discovery, first plan-mode entry, and subagent definition changes); the incomplete-bridge eager fallback. Daemon ACP late registration leaves sub-session tools deferred."
             }
           }
         },
@@ -2159,7 +2167,7 @@
       }
     },
     "disableAllHooks": {
-      "description": "Temporarily disable all hooks without deleting configurations. Default is false (hooks enabled).",
+      "description": "Temporarily disable all hooks without deleting configurations. Default is false (hooks enabled). Changes take effect in running sessions without a restart; bare mode, safe mode and policy-locked sessions always keep hooks off.",
       "type": "boolean",
       "default": false
     },
@@ -2178,6 +2186,13 @@
       "description": "Hook event configurations for extending CLI behavior at various lifecycle points.",
       "type": "object",
       "properties": {
+        "disabled": {
+          "description": "Hooks to keep configured but switched off. Each entry matches either a stable hook key (v1:<Event>:<matcher>:<hash>, shown by hook listings) or a hook's non-empty \"name\". UNION-merged across settings scopes — a lower scope cannot re-enable a hook a higher scope disabled. Applies on the next hooks reload or session start.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "UserPromptSubmit": {
           "description": "Hooks that execute before agent processing. Can modify prompts or inject context.",
           "type": "array",
@@ -2253,6 +2268,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -2385,6 +2403,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -2515,6 +2536,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -2647,6 +2671,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -2777,6 +2804,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -2909,6 +2939,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -3039,6 +3072,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -3171,6 +3207,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -3301,6 +3340,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -3433,6 +3475,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -3563,6 +3608,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -3695,6 +3743,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -3825,6 +3876,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -3957,6 +4011,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -4087,6 +4144,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -4219,6 +4279,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -4349,6 +4412,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -4481,6 +4547,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -4611,6 +4680,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -4743,6 +4815,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -4873,6 +4948,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
@@ -5005,6 +5083,9 @@
                       "description": "An optional description of what the hook does.",
                       "type": "string"
                     },
+                    "enabled": {
+                      "type": "boolean"
+                    },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",
                       "type": "number"
@@ -5135,6 +5216,9 @@
                     "description": {
                       "description": "An optional description of what the hook does.",
                       "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
                     },
                     "timeout": {
                       "description": "Timeout in seconds for the hook execution. Defaults to 60 for command hooks, 600 for http hooks and 30 for prompt hooks. For command hooks, a value of 1000 or more is read as legacy milliseconds.",

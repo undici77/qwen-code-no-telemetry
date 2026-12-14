@@ -51,7 +51,7 @@ overrides:
   ws@7: ^7.5.14
   ws@8: ^8.23.0
 
-pnpmfileChecksum: sha256-09e6nVyfn1hxLNsW3BVCCw+JGb2TWdZEtmn1Sasv0es=
+pnpmfileChecksum: sha256-li9FljarVtXUCX+yW2pywGSwHmz+Susnl1mGJCbDoes=
 
 importers:
 
@@ -103,6 +103,9 @@ importers:
       '@qwen-code/sdk':
         specifier: workspace:*
         version: link:packages/sdk-typescript
+      '@qwen-code/sdk-protocol':
+        specifier: workspace:*
+        version: link:packages/sdk-protocol
       '@qwen-code/web-shell':
         specifier: workspace:*
         version: link:packages/web-shell
@@ -1545,6 +1548,25 @@ importers:
         specifier: ^3.1.1
         version: 3.2.7(@types/debug@4.1.13)(@types/node@22.20.1)(jiti@2.7.0)(jsdom@26.1.0(supports-color@7.2.0))(lightningcss@1.32.0)(msw@2.10.4(@types/node@22.20.1)(typescript@5.8.3))(supports-color@7.2.0)(tsx@4.20.3)(yaml@2.9.0)
 
+  packages/sdk-protocol:
+    dependencies:
+      '@qwen-code/acp-bridge':
+        specifier: workspace:*
+        version: link:../acp-bridge
+      '@qwen-code/qwen-code-core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.1
+      eslint:
+        specifier: ^8.57.0
+        version: 8.57.1(supports-color@7.2.0)
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+
   packages/sdk-typescript:
     dependencies:
       '@modelcontextprotocol/sdk':
@@ -1560,6 +1582,9 @@ importers:
       '@qwen-code/qwen-code-core':
         specifier: workspace:*
         version: link:../core
+      '@qwen-code/sdk-protocol':
+        specifier: workspace:*
+        version: link:../sdk-protocol
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.1
@@ -1611,6 +1636,9 @@ importers:
       unified:
         specifier: ^11.0.0
         version: 11.0.5
+      ws:
+        specifier: ^8.23.0
+        version: 8.23.1
       zod:
         specifier: ^4.6.6
         version: 4.6.6
@@ -1623,6 +1651,13 @@ importers:
         version: 3.2.7(@types/debug@4.1.13)(@types/node@20.19.1)(jiti@2.7.0)(jsdom@26.1.0(supports-color@7.2.0))(lightningcss@1.32.0)(msw@2.10.4(@types/node@20.19.1)(typescript@5.8.3))(supports-color@7.2.0)(tsx@4.20.3)(yaml@2.9.0)
 
   packages/settings:
+    dependencies:
+      '@qwen-code/qwen-code-core':
+        specifier: workspace:*
+        version: link:../core
+      jsonc-parser:
+        specifier: ^3.3.1
+        version: 3.3.1
     devDependencies:
       typescript:
         specifier: 5.8.3
@@ -1866,6 +1901,9 @@ importers:
       '@qwen-code/sdk':
         specifier: workspace:*
         version: link:../sdk-typescript
+      '@qwen-code/sdk-protocol':
+        specifier: workspace:*
+        version: link:../sdk-protocol
       '@tailwindcss/vite':
         specifier: ^4.3.2
         version: 4.3.2(vite@5.4.21(@types/node@22.20.1)(lightningcss@1.32.0))
@@ -15981,10 +16019,6 @@ snapshots:
       mime-types: 3.0.2
       negotiator: 1.0.0
 
-  acorn-jsx@5.3.2(acorn@8.15.0):
-    dependencies:
-      acorn: 8.15.0
-
   acorn-jsx@5.3.2(acorn@8.18.0):
     dependencies:
       acorn: 8.18.0
@@ -17856,7 +17890,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       is-path-inside: 3.0.3
-      js-yaml: 4.3.1
+      js-yaml: 4.3.2
       json-stable-stringify-without-jsonify: 1.0.1
       levn: 0.4.1
       lodash.merge: 4.6.2
@@ -17959,8 +17993,8 @@ snapshots:
 
   espree@9.6.1:
     dependencies:
-      acorn: 8.15.0
-      acorn-jsx: 5.3.2(acorn@8.15.0)
+      acorn: 8.18.0
+      acorn-jsx: 5.3.2(acorn@8.18.0)
       eslint-visitor-keys: 3.4.3
 
   esprima@4.0.1: {}

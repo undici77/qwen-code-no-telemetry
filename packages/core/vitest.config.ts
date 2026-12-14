@@ -6,6 +6,7 @@
 
 import { defineConfig } from 'vitest/config';
 import path from 'node:path';
+import { linuxUnitSequence } from '../../scripts/ci/linux-unit-sequencer.js';
 
 export default defineConfig({
   resolve: {
@@ -42,6 +43,7 @@ export default defineConfig({
     },
   },
   test: {
+    sequence: linuxUnitSequence,
     // Raise the per-test ceiling above vitest's 5s default: the self-hosted
     // CI runners are heavily oversubscribed, and I/O-
     // or WASM-load-bound tests (e.g. the web-tree-sitter lazy runtime, tar
@@ -92,6 +94,16 @@ export default defineConfig({
       // carrying a session-bearing context). The dummy layer discards the
       // context it is handed, so the logical-parent session never resolves.
       'src/core/loggingContentGenerator/loggingContentGenerator.test.ts',
+      // v0.30.0: installs a real propagating ContextManager
+      // (`context.setGlobalContextManager`/`disable`), which the dummy lacks.
+      'src/core/loggingContentGenerator/stream-context.test.ts',
+      // v0.30.0: imports @opentelemetry/api-logs, which the alias list does
+      // not cover.
+      'src/core/loggingContentGenerator/logging-content-generator.failure-reason.test.ts',
+      'src/telemetry/log-to-span-processor.model-failure.test.ts',
+      // v0.30.0: asserts span ERROR status; the dummy `safeSetStatus`
+      // (telemetry/tracer.ts) discards it.
+      'src/core/core-tool-scheduler-span-metadata.test.ts',
     ],
     outputFile: {
       junit: 'junit.xml',

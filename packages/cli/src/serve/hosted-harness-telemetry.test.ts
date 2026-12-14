@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -42,6 +42,7 @@ const { EXPECTED_TRACEPARENT, activeSpan, sessionTracingSpies } = vi.hoisted(
       },
       sessionTracingSpies: {
         startToolSpan: vi.fn(),
+        setToolSpanApproval: vi.fn(),
         endToolSpan: vi.fn(),
         runInToolSpanContext: vi.fn((_span: unknown, fn: () => unknown) =>
           fn(),
@@ -59,6 +60,9 @@ vi.mock('@qwen-code/qwen-code-core/telemetry/session-tracing.js', () => ({
   startToolSpan: (...args: unknown[]) => {
     sessionTracingSpies.startToolSpan(...args);
     return activeSpan();
+  },
+  setToolSpanApproval: (...args: unknown[]) => {
+    sessionTracingSpies.setToolSpanApproval(...args);
   },
   endToolSpan: (...args: unknown[]) => {
     sessionTracingSpies.endToolSpan(...args);
@@ -342,7 +346,11 @@ describe('Hosted Harness internal trace propagation', () => {
       expect(responses).toHaveLength(1);
       expect(sessionTracingSpies.startToolSpan).toHaveBeenCalledWith(
         'context_search',
-        { 'tool.call_id': 'call-mem-1' },
+        expect.objectContaining({
+          'tool.call_id': 'call-mem-1',
+          'gen_ai.tool.call.id': 'call-mem-1',
+          'tool.type': 'native',
+        }),
         undefined,
         'prompt-trace-1',
       );
@@ -350,6 +358,7 @@ describe('Hosted Harness internal trace propagation', () => {
       expect(sessionTracingSpies.startToolExecutionSpan).toHaveBeenCalledWith({
         toolName: 'context_search',
         callId: 'call-mem-1',
+        promptId: 'prompt-trace-1',
       });
       expect(sessionTracingSpies.endToolExecutionSpan).toHaveBeenCalledWith(
         expect.anything(),
@@ -617,6 +626,7 @@ describe('Hosted Harness internal trace propagation', () => {
     expect(sessionTracingSpies.startToolExecutionSpan).toHaveBeenCalledWith({
       toolName: 'ask_user_question',
       callId: 'call-question-1',
+      promptId: 'prompt-question-1',
     });
     expect(sessionTracingSpies.endToolExecutionSpan).toHaveBeenCalledWith(
       expect.anything(),
@@ -996,8 +1006,85 @@ describe('Hosted Harness internal trace propagation', () => {
           : {}),
       },
     );
-    return { root, session, harness, waiters, turn };
+    const controller = new AbortController();
+    const executions: Array<Promise<Part[]>> = [];
+    const execute = (
+      calls: Parameters<typeof turn.execute>[0],
+      parts: Part[],
+      model: string,
+    ): Promise<Part[]> => {
+      const running = turn.execute(calls, parts, model, controller.signal);
+      void running.catch(() => undefined);
+      executions.push(running);
+      return running;
+    };
+    const dispose = async (awaitExecutions = true): Promise<void> => {
+      controller.abort();
+      if (awaitExecutions) await Promise.allSettled(executions);
+      try {
+        await turn.close();
+      } finally {
+        try {
+          await session.close();
+        } finally {
+          await rm(root, { recursive: true, force: true });
+        }
+      }
+    };
+    return { root, session, harness, waiters, turn, execute, dispose };
   }
+
+  it('drains a pending approval before removing its resource store', async () => {
+    const fixture = await createHostedTurnFixture(
+      'prompt-cleanup',
+      'hosted-workspace-files/1',
+    );
+    let settled = false;
+    const close = fixture.session.close.bind(fixture.session);
+    const closeSession = vi
+      .spyOn(fixture.session, 'close')
+      .mockImplementation(async () => {
+        expect(settled).toBe(true);
+        await access(fixture.root);
+        await close();
+      });
+    try {
+      const call = {
+        name: 'write_file',
+        callId: 'call-cleanup',
+        args: { file_path: 'cleanup.txt', content: 'pending' },
+        isClientInitiated: false,
+        prompt_id: 'prompt-cleanup',
+      };
+      const running = fixture.execute(
+        [call],
+        [
+          {
+            functionCall: { id: call.callId, name: call.name, args: call.args },
+          },
+        ],
+        'test-model',
+      );
+      void running.finally(() => (settled = true)).catch(() => undefined);
+      await vi.waitFor(
+        async () => {
+          const auth =
+            await fixture.session.authority.harnessRunAuthorization();
+          expect(auth).toMatchObject({
+            status: 'runnable',
+            checkpoint: { continuation: { phase: 'await_action' } },
+          });
+        },
+        { timeout: 10_000 },
+      );
+    } finally {
+      await fixture.dispose();
+    }
+    expect(closeSession).toHaveBeenCalledOnce();
+    await expect(access(fixture.root)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+  });
 
   it('ends tool.blocked_on_user with source:user before post-decision work and records auto_approved for live-poll approvals', async () => {
     // 1. Human allow ends blocked_on_user with source:'user' BEFORE resolveDurableWait runs.
@@ -1038,7 +1125,7 @@ describe('Hosted Harness internal trace propagation', () => {
         isClientInitiated: false,
         prompt_id: 'prompt-r2-9-allow',
       };
-      const running = allowFixture.turn.execute(
+      const running = allowFixture.execute(
         [call],
         [
           {
@@ -1046,19 +1133,21 @@ describe('Hosted Harness internal trace propagation', () => {
           },
         ],
         'test-model',
-        new AbortController().signal,
       );
       let actionId = '';
-      await vi.waitFor(async () => {
-        const auth =
-          await allowFixture.session.authority.harnessRunAuthorization();
-        expect(auth).toMatchObject({
-          status: 'runnable',
-          checkpoint: { continuation: { phase: 'await_action' } },
-        });
-        if (auth.status === 'runnable')
-          actionId = auth.checkpoint.approval!.requestId;
-      });
+      await vi.waitFor(
+        async () => {
+          const auth =
+            await allowFixture.session.authority.harnessRunAuthorization();
+          expect(auth).toMatchObject({
+            status: 'runnable',
+            checkpoint: { continuation: { phase: 'await_action' } },
+          });
+          if (auth.status === 'runnable')
+            actionId = auth.checkpoint.approval!.requestId;
+        },
+        { timeout: 10_000 },
+      );
       const resolved = await resolveHostedAction(
         allowFixture.session,
         allowFixture.waiters,
@@ -1080,11 +1169,9 @@ describe('Hosted Harness internal trace propagation', () => {
         'resolve_durable_wait_started',
       ]);
       await allowFixture.turn.finish();
-      await allowFixture.turn.close();
-      await allowFixture.session.close();
     } finally {
+      await allowFixture.dispose();
       sessionTracingSpies.endToolBlockedOnUserSpan.mockReset();
-      await rm(allowFixture.root, { recursive: true, force: true });
     }
 
     vi.clearAllMocks();
@@ -1102,7 +1189,7 @@ describe('Hosted Harness internal trace propagation', () => {
         isClientInitiated: false,
         prompt_id: 'prompt-r2-9-deny',
       };
-      const running = denyFixture.turn.execute(
+      const running = denyFixture.execute(
         [call],
         [
           {
@@ -1110,19 +1197,21 @@ describe('Hosted Harness internal trace propagation', () => {
           },
         ],
         'test-model',
-        new AbortController().signal,
       );
       let actionId = '';
-      await vi.waitFor(async () => {
-        const auth =
-          await denyFixture.session.authority.harnessRunAuthorization();
-        expect(auth).toMatchObject({
-          status: 'runnable',
-          checkpoint: { continuation: { phase: 'await_action' } },
-        });
-        if (auth.status === 'runnable')
-          actionId = auth.checkpoint.approval!.requestId;
-      });
+      await vi.waitFor(
+        async () => {
+          const auth =
+            await denyFixture.session.authority.harnessRunAuthorization();
+          expect(auth).toMatchObject({
+            status: 'runnable',
+            checkpoint: { continuation: { phase: 'await_action' } },
+          });
+          if (auth.status === 'runnable')
+            actionId = auth.checkpoint.approval!.requestId;
+        },
+        { timeout: 10_000 },
+      );
       await resolveHostedAction(
         denyFixture.session,
         denyFixture.waiters,
@@ -1139,10 +1228,8 @@ describe('Hosted Harness internal trace propagation', () => {
         { decision: 'cancel', source: 'user' },
       );
       await denyFixture.turn.finish();
-      await denyFixture.turn.close();
-      await denyFixture.session.close();
     } finally {
-      await rm(denyFixture.root, { recursive: true, force: true });
+      await denyFixture.dispose();
     }
 
     vi.clearAllMocks();
@@ -1176,7 +1263,7 @@ describe('Hosted Harness internal trace propagation', () => {
         isClientInitiated: false,
         prompt_id: 'prompt-r2-9-auto',
       };
-      const running = autoFixture.turn.execute(
+      const running = autoFixture.execute(
         [call],
         [
           {
@@ -1184,16 +1271,18 @@ describe('Hosted Harness internal trace propagation', () => {
           },
         ],
         'test-model',
-        new AbortController().signal,
       );
-      await vi.waitFor(async () => {
-        const auth =
-          await autoFixture.session.authority.harnessRunAuthorization();
-        expect(auth).toMatchObject({
-          status: 'runnable',
-          checkpoint: { continuation: { phase: 'await_action' } },
-        });
-      });
+      await vi.waitFor(
+        async () => {
+          const auth =
+            await autoFixture.session.authority.harnessRunAuthorization();
+          expect(auth).toMatchObject({
+            status: 'runnable',
+            checkpoint: { continuation: { phase: 'await_action' } },
+          });
+        },
+        { timeout: 10_000 },
+      );
       currentMode = 'yolo';
       await running;
       expect(sessionTracingSpies.endToolBlockedOnUserSpan).toHaveBeenCalledWith(
@@ -1201,10 +1290,8 @@ describe('Hosted Harness internal trace propagation', () => {
         { decision: 'auto_approved', source: 'auto' },
       );
       await autoFixture.turn.finish();
-      await autoFixture.turn.close();
-      await autoFixture.session.close();
     } finally {
-      await rm(autoFixture.root, { recursive: true, force: true });
+      await autoFixture.dispose();
     }
   });
 
@@ -1277,7 +1364,7 @@ describe('Hosted Harness internal trace propagation', () => {
         isClientInitiated: false,
         prompt_id: 'prompt-r2-5',
       };
-      const running = fixture.turn.execute(
+      const running = fixture.execute(
         [shellCall, deniedWrite],
         [
           {
@@ -1296,7 +1383,6 @@ describe('Hosted Harness internal trace propagation', () => {
           },
         ],
         'test-model',
-        new AbortController().signal,
       );
 
       // Approve the shell call, then deny the write_file call so both open approval tool spans
@@ -1370,10 +1456,8 @@ describe('Hosted Harness internal trace propagation', () => {
       expect(endMetadatas[1]?.error).not.toContain('This call was not started');
 
       await fixture.turn.finish();
-      await fixture.turn.close();
-      await fixture.session.close();
     } finally {
-      await rm(fixture.root, { recursive: true, force: true });
+      await fixture.dispose();
     }
   });
 
@@ -1453,7 +1537,7 @@ describe('Hosted Harness internal trace propagation', () => {
         isClientInitiated: false,
         prompt_id: 'prompt-r2-11-allow',
       };
-      const running = allowFixture.turn.execute(
+      const running = allowFixture.execute(
         [call],
         [
           {
@@ -1461,7 +1545,6 @@ describe('Hosted Harness internal trace propagation', () => {
           },
         ],
         'test-model',
-        new AbortController().signal,
       );
       let actionId = '';
       await vi.waitFor(async () => {
@@ -1491,7 +1574,11 @@ describe('Hosted Harness internal trace propagation', () => {
       expect(sessionTracingSpies.startToolSpan).toHaveBeenCalledTimes(1);
       expect(sessionTracingSpies.startToolSpan).toHaveBeenCalledWith(
         'skill',
-        { 'tool.call_id': 'call-ext-cmd-1' },
+        expect.objectContaining({
+          'tool.call_id': 'call-ext-cmd-1',
+          'gen_ai.tool.call.id': 'call-ext-cmd-1',
+          'tool.type': 'native',
+        }),
         undefined,
         'prompt-r2-11-allow',
       );
@@ -1507,11 +1594,9 @@ describe('Hosted Harness internal trace propagation', () => {
       );
       expect(events).toEqual(['blocked_ended', 'resolve_wait']);
       await allowFixture.turn.finish();
-      await allowFixture.turn.close();
-      await allowFixture.session.close();
     } finally {
+      await allowFixture.dispose();
       sessionTracingSpies.endToolBlockedOnUserSpan.mockReset();
-      await rm(allowFixture.root, { recursive: true, force: true });
     }
 
     vi.clearAllMocks();
@@ -1530,23 +1615,19 @@ describe('Hosted Harness internal trace propagation', () => {
         isClientInitiated: false,
         prompt_id: 'prompt-r2-11-park',
       };
-      const controller = new AbortController();
-      void parkFixture.turn
-        .execute(
-          [call],
-          [
-            {
-              functionCall: {
-                id: call.callId,
-                name: call.name,
-                args: call.args,
-              },
+      void parkFixture.execute(
+        [call],
+        [
+          {
+            functionCall: {
+              id: call.callId,
+              name: call.name,
+              args: call.args,
             },
-          ],
-          'test-model',
-          controller.signal,
-        )
-        .catch(() => undefined);
+          },
+        ],
+        'test-model',
+      );
 
       await vi.waitFor(async () => {
         const auth =
@@ -1567,10 +1648,10 @@ describe('Hosted Harness internal trace propagation', () => {
         expect.anything(),
         undefined,
       );
-      await parkFixture.turn.close();
-      await parkFixture.session.close();
     } finally {
-      await rm(parkFixture.root, { recursive: true, force: true });
+      // A frozen park leaves its execution pending by design (no `finally`
+      // runs), so this turn is released without draining it.
+      await parkFixture.dispose(false);
     }
   });
 });

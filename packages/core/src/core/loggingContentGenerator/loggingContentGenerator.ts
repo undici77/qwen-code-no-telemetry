@@ -21,11 +21,7 @@ import {
   type FinishReason,
 } from '@google/genai';
 import type OpenAI from 'openai';
-import {
-  context,
-  type Context,
-  type Span,
-} from '../../telemetry/dummy-otel.js';
+import { context, type Span } from '../../telemetry/dummy-otel.js';
 import {
   ApiRequestEvent,
   ApiResponseEvent,
@@ -37,6 +33,7 @@ import {
   logApiRequest,
   logApiResponse,
 } from '../../telemetry/loggers.js';
+import { usageHistory } from '../../telemetry/usage-history.js';
 import { isInternalPromptId } from '../../utils/internalPromptIds.js';
 import {
   subagentIdentityContext,
@@ -65,6 +62,8 @@ import {
   areSensitiveSpanAttributesEnabled,
   isTelemetrySdkInitialized,
 } from '../../telemetry/index.js';
+import { MODEL_FAILURE_REASON_TIMEOUT } from '../../telemetry/constants.js';
+import { classifyModelFailureReason } from '../../telemetry/model-failure-reason.js';
 import { startLLMRequestSpanWithContext } from '../../telemetry/session-tracing.js';
 import type { ContextUsageV1 } from '../../telemetry/context-usage.js';
 import { createContextUsageSnapshot } from './context-usage-snapshot.js';
@@ -75,6 +74,10 @@ import {
 } from '../../telemetry/tracer.js';
 import { hasUserVisibleContent } from './streamContentDetection.js';
 import { observeRequestDispatch } from './request-dispatch.js';
+import {
+  bindAsyncGeneratorToContext,
+  withStreamContext,
+} from './stream-context.js';
 import {
   retryContext,
   type RetryAttemptContext,
@@ -112,34 +115,6 @@ function snapshotRetryMetadata(): {
     attempt: ctx?.attempt ?? 1,
     requestSetupMs: ctx?.requestSetupMs,
     retryTotalDelayMs: ctx?.retryTotalDelayMs,
-  };
-}
-
-function withStreamContext<T>(scopedContext: Context, run: () => T): T {
-  // Dispatch timing is settled before iteration. Clear the consumer's
-  // observer so later retries stay scoped to this stream.
-  return context.with(scopedContext, () =>
-    observeRequestDispatch(undefined, run),
-  );
-}
-
-function bindAsyncGeneratorToContext<TYield, TReturn, TNext>(
-  stream: AsyncGenerator<TYield, TReturn, TNext>,
-  scopedContext: Context,
-): AsyncGenerator<TYield, TReturn, TNext> {
-  // An async generator starts executing on next(), after context.with() around
-  // its construction has already returned. Bind every protocol operation so
-  // provider iteration and wrapper-side telemetry retain the request context.
-  return {
-    next: (...args: [] | [TNext]) =>
-      withStreamContext(scopedContext, () => stream.next(...args)),
-    return: (value: TReturn | PromiseLike<TReturn>) =>
-      withStreamContext(scopedContext, () => stream.return(value)),
-    throw: (error: unknown) =>
-      withStreamContext(scopedContext, () => stream.throw(error)),
-    [Symbol.asyncIterator]() {
-      return this;
-    },
   };
 }
 
@@ -326,6 +301,9 @@ export class LoggingContentGenerator implements ContentGenerator {
       (error as { requestID?: string; request_id?: string })?.request_id ||
       responseId;
     const errorStatus = getErrorStatus(error);
+    const failureReason = classifyModelFailureReason(error, {
+      authType: this.generatorAuthType,
+    });
 
     const identity = subagentIdentityContext.getStore();
     logApiError(
@@ -340,6 +318,7 @@ export class LoggingContentGenerator implements ContentGenerator {
         errorMessage,
         errorType,
         statusCode: errorStatus,
+        failureReason,
         subagentName: subagentNameContext.getStore(),
       }),
       sessionId,
@@ -354,6 +333,7 @@ export class LoggingContentGenerator implements ContentGenerator {
   }
 
   private safelyLogApiError(
+    startTime: number,
     executionId: string,
     responseId: string | undefined,
     durationMs: number,
@@ -373,6 +353,16 @@ export class LoggingContentGenerator implements ContentGenerator {
       return;
     }
     try {
+      if (!isInternalPromptId(prompt_id))
+        usageHistory(this.config, sessionId)?.request(
+          startTime,
+          durationMs,
+          prompt_id,
+          true,
+          undefined,
+          subagentIdentityContext.getStore()?.id,
+          model,
+        );
       this._logApiError(
         executionId,
         responseId,
@@ -388,6 +378,7 @@ export class LoggingContentGenerator implements ContentGenerator {
   }
 
   private safelyLogApiResponse(
+    startTime: number,
     executionId: string,
     responseId: string,
     durationMs: number,
@@ -401,6 +392,16 @@ export class LoggingContentGenerator implements ContentGenerator {
     firstVisibleOffsetMs?: number,
   ): void {
     try {
+      if (!isInternalPromptId(prompt_id))
+        usageHistory(this.config, sessionId)?.request(
+          startTime,
+          durationMs,
+          prompt_id,
+          false,
+          usageMetadata,
+          subagentIdentityContext.getStore()?.id,
+          model,
+        );
       this._logApiResponse(
         executionId,
         responseId,
@@ -514,6 +515,7 @@ export class LoggingContentGenerator implements ContentGenerator {
           : this.extractResponseText(result, MAX_RESPONSE_TEXT_LENGTH);
         if (!abortedBeforeResponseCompletion) {
           this.safelyLogApiResponse(
+            startTime,
             executionId,
             result.responseId ?? '',
             durationMs,
@@ -573,6 +575,11 @@ export class LoggingContentGenerator implements ContentGenerator {
           : API_CALL_FAILED_SPAN_STATUS_MESSAGE,
         errorType: cancelled ? undefined : getErrorType(error),
         errorStatusCode: cancelled ? undefined : getErrorStatus(error),
+        failureReason: cancelled
+          ? undefined
+          : classifyModelFailureReason(error, {
+              authType: this.generatorAuthType,
+            }),
         finishReasons: observedFinishReasons,
         subagentName: subagentNameContext.getStore() || undefined,
         ...retrySnapshot,
@@ -580,6 +587,7 @@ export class LoggingContentGenerator implements ContentGenerator {
       });
       await context.with(spanContext, async () => {
         this.safelyLogApiError(
+          startTime,
           executionId,
           '',
           durationMs,
@@ -714,6 +722,7 @@ export class LoggingContentGenerator implements ContentGenerator {
       const observedFinishReasons = exchange.controller.finalize(false);
       context.with(spanContext, () =>
         this.safelyLogApiError(
+          startTime,
           executionId,
           '',
           durationMs,
@@ -737,6 +746,11 @@ export class LoggingContentGenerator implements ContentGenerator {
           : API_CALL_FAILED_SPAN_STATUS_MESSAGE,
         errorType: cancelled ? undefined : getErrorType(error),
         errorStatusCode: cancelled ? undefined : getErrorStatus(error),
+        failureReason: cancelled
+          ? undefined
+          : classifyModelFailureReason(error, {
+              authType: this.generatorAuthType,
+            }),
         finishReasons: observedFinishReasons,
         subagentName: subagentNameContext.getStore() || undefined,
         ...retrySnapshot,
@@ -986,6 +1000,13 @@ export class LoggingContentGenerator implements ContentGenerator {
                 lastError !== undefined && !cancelled
                   ? getErrorStatus(lastError)
                   : undefined,
+              failureReason: cancelled
+                ? undefined
+                : lastError !== undefined
+                  ? classifyModelFailureReason(lastError, {
+                      authType: this.generatorAuthType,
+                    })
+                  : MODEL_FAILURE_REASON_TIMEOUT,
               responseId: firstResponseId || undefined,
               responseModel: firstModelVersion || undefined,
               finishReasons:
@@ -999,6 +1020,17 @@ export class LoggingContentGenerator implements ContentGenerator {
               ...retrySnapshot,
               config: this.config,
             });
+            if (!cancelled && !isInternal) {
+              usageHistory(this.config, sessionId)?.request(
+                startTime,
+                Date.now() - startTime,
+                userPromptId,
+                true,
+                undefined,
+                subagentIdentityContext.getStore()?.id,
+                model,
+              );
+            }
             spanEndedByTimeout = true;
             abortSignal?.removeEventListener('abort', markStreamAborted);
           }, STREAM_IDLE_TIMEOUT_MS);
@@ -1114,6 +1146,7 @@ export class LoggingContentGenerator implements ContentGenerator {
       // during incident response.
       if (!spanEndedByTimeout && !abortedBeforeStreamCompletion) {
         this.safelyLogApiResponse(
+          startTime,
           executionId,
           firstResponseId,
           durationMs,
@@ -1161,6 +1194,7 @@ export class LoggingContentGenerator implements ContentGenerator {
       if (!spanEndedByTimeout) {
         const durationMs = Date.now() - startTime;
         this.safelyLogApiError(
+          startTime,
           executionId,
           firstResponseId,
           durationMs,
@@ -1248,6 +1282,12 @@ export class LoggingContentGenerator implements ContentGenerator {
             lastError && !cancelled ? getErrorType(lastError) : undefined,
           errorStatusCode:
             lastError && !cancelled ? getErrorStatus(lastError) : undefined,
+          failureReason:
+            errorOccurred && !cancelled
+              ? classifyModelFailureReason(lastError, {
+                  authType: this.generatorAuthType,
+                })
+              : undefined,
           ...retrySnapshot,
           config: this.config,
         });

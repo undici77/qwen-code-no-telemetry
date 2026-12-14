@@ -20,6 +20,7 @@ import * as ts from 'typescript';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { UsageHistory } from '@qwen-code/qwen-code-core/telemetry/usage-history.js';
 
 // Spy-mode interception so the unverifiable-inode degradation test can
 // pose the managed-directory stats; everything else delegates to the real
@@ -287,7 +288,8 @@ const { mockCloseAcpOutput } = vi.hoisted(() => ({
   mockCloseAcpOutput: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
-vi.mock('./acp-output.js', () => ({
+vi.mock('./acp-output.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./acp-output.js')>()),
   createAcpOutput: vi.fn(() => ({
     stream: new WritableStream<Uint8Array>(),
     close: mockCloseAcpOutput,
@@ -6894,6 +6896,7 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
           isTurnIdle: vi.fn().mockReturnValue(true),
           getCreatedAt: vi.fn().mockReturnValue(1_700_000_000_000),
           getTurnCount: vi.fn().mockReturnValue(3),
+          usageHistory: new UsageHistory(createdConfig, createdSessionId),
           prompt: vi.fn().mockResolvedValue({ stopReason: 'end_turn' }),
         };
         lastSessionMock = sessionMock;
@@ -10009,7 +10012,6 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
         undefined,
         true,
         expect.objectContaining({ initialWorkingDir: wtDir }),
-        expect.anything(),
         expect.anything(),
         expect.anything(),
       );
@@ -13536,7 +13538,9 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
     }) as AgentLike;
 
     await expect(
-      agent.extMethod(SERVE_STATUS_EXT_METHODS.workspaceHooks, {}),
+      agent.extMethod(SERVE_STATUS_EXT_METHODS.workspaceHooks, {
+        includeHealth: true,
+      }),
     ).resolves.toEqual({
       v: 1,
       workspaceCwd: '/work/status',
@@ -13558,6 +13562,10 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
           sequential: true,
           enabled: false,
           disabledReason: 'registryDisabled',
+          hookKey: expect.stringMatching(
+            /^v1:PreToolUse:run_shell_command:[0-9a-f]{16}$/,
+          ),
+          health: { status: 'ok' },
         },
         {
           kind: 'hook',
@@ -13570,6 +13578,8 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
           },
           source: 'project',
           enabled: true,
+          hookKey: expect.stringMatching(/^v1:Stop:\*:[0-9a-f]{16}$/),
+          health: { status: 'ok' },
         },
       ],
       events: IDLE_HOOK_EVENTS,
@@ -18103,11 +18113,27 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
     } as never);
     const { agent, agentPromise } = await bootAcpAgent();
     await agent.newSession({ cwd: '/tmp', mcpServers: [] });
+    (
+      lastSessionMock as unknown as { usageHistory: UsageHistory }
+    ).usageHistory.request(
+      1_700_000_000_000,
+      42,
+      'p-1',
+      false,
+      undefined,
+      undefined,
+      'model-a',
+    );
     try {
       const stats = await agent.extMethod(
         SERVE_STATUS_EXT_METHODS.sessionStats,
         { sessionId },
       );
+      expect(stats).toMatchObject({
+        usageHistory: { minutes: [{ requests: 1 }] },
+        executionSpans: [{ kind: 'model', label: 'model-a' }],
+        executionSpansTruncated: false,
+      });
       // Sources use invocation metrics while legacy bySource remains keyed by
       // stable subagent names.
       expect(stats).toMatchObject({
@@ -20346,8 +20372,6 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
       expect.objectContaining({
         toolInvocationGuard: expect.any(Function),
       }),
-      expect.any(Function),
-      // projectHooksApprovalProvider: live settings for the YOLO-exit re-gate
       expect.any(Function),
       userSettingsPath,
     );
@@ -27542,6 +27566,10 @@ describe('QwenAgent MCP SSE/HTTP support', () => {
     mockConnectionState.resolve();
     await agentPromise;
     expect(newToolRegistry.stop).toHaveBeenCalledOnce();
+    expect(
+      (agent as unknown as { initializingHookConfigs: Set<Config> })
+        .initializingHookConfigs.size,
+    ).toBe(0);
   });
 
   it('coalesces concurrent transcript config creation for the same settings', async () => {
@@ -40837,7 +40865,7 @@ describe('sessionLanguage multi-session propagation', () => {
   );
 
   it('clears removed providerProtocol mappings and refreshes auth on workspace reload', async () => {
-    const providerConfig = {
+    let providerConfig = {
       idealab: [
         {
           id: 'qwen3',
@@ -40855,19 +40883,27 @@ describe('sessionLanguage multi-session propagation', () => {
         return mergedSettings;
       },
       reloadScopeFromDisk: vi.fn(() => {
-        mergedSettings = { modelProviders: providerConfig };
+        mergedSettings = { ...mergedSettings, modelProviders: providerConfig };
       }),
       getSystemHooks: vi.fn().mockReturnValue(undefined),
       getUserHooks: vi.fn().mockReturnValue({}),
       getProjectHooks: vi.fn().mockReturnValue({}),
     } as unknown as LoadedSettings;
+    let hooksDisabled = false;
+    const setDisableAllHooks = vi.fn(async (value: boolean) => {
+      hooksDisabled = value;
+    });
     const cfg = makeConfig({
       getSessionId: vi.fn().mockReturnValue('s-reload'),
       getAuthType: vi.fn().mockReturnValue('openai'),
-      // The reload re-derivation applies the Session Workflow gate to live
-      // sessions unconditionally; report the (unchanged) effective gate so
-      // the per-session no-op check skips this session.
+      getDisableAllHooks: vi.fn(() => hooksDisabled),
+      setDisableAllHooks,
       isSessionWorkflowEnabled: vi.fn().mockReturnValue(false),
+      setApprovalMode: vi.fn(),
+      applyGeneratedUiSetting: vi.fn().mockResolvedValue({
+        changed: false,
+        restartRequired: false,
+      }),
     });
     const reloadReasoningSelection = vi.fn();
     const getSessionReasoningSelection = vi.fn().mockReturnValue('default');
@@ -40896,8 +40932,12 @@ describe('sessionLanguage multi-session propagation', () => {
       availableSkills: [],
     });
 
+    const setBootstrapDisableAllHooks = vi.fn();
+    const bootstrapConfig = makeConfig({
+      setDisableAllHooks: setBootstrapDisableAllHooks,
+    });
     const agentPromise = runAcpAgent(
-      makeConfig() as unknown as Config,
+      bootstrapConfig as unknown as Config,
       settings,
       mockArgv,
     );
@@ -40909,12 +40949,19 @@ describe('sessionLanguage multi-session propagation', () => {
     });
 
     await agent.newSession({ cwd: '/reload', mcpServers: [] });
-    mergedSettings = {
-      modelProviders: providerConfig,
-      providerProtocol: { idealab: 'openai' },
+    mergedSettings = { disableAllHooks: true };
+    await agent.extMethod(SERVE_CONTROL_EXT_METHODS.workspaceReload, {});
+    expect(setDisableAllHooks).toHaveBeenCalledWith(true);
+    expect(setBootstrapDisableAllHooks).toHaveBeenCalledWith(true);
+
+    providerConfig = {
+      idealab: [{ ...providerConfig.idealab[0]!, id: 'qwen-next' }],
     };
+    mergedSettings = { modelProviders: providerConfig, disableAllHooks: false };
     vi.mocked(cfg.refreshAuth).mockClear();
     vi.mocked(cfg.reloadModelProvidersConfig).mockClear();
+    vi.mocked(getSessionReasoningSelection).mockClear();
+    vi.mocked(reloadReasoningSelection).mockClear();
     await agent.extMethod(SERVE_CONTROL_EXT_METHODS.workspaceReload, {});
 
     expect(cfg.reloadModelProvidersConfig).toHaveBeenCalledWith(
@@ -40924,7 +40971,7 @@ describe('sessionLanguage multi-session propagation', () => {
     expect(cfg.refreshAuth).toHaveBeenCalledWith('openai', undefined);
     expect(getSessionReasoningSelection).toHaveBeenCalledOnce();
     expect(reloadReasoningSelection).toHaveBeenCalledOnce();
-
+    expect(cfg.getDisableAllHooks()).toBe(false);
     mockConnectionState.resolve();
     await agentPromise;
   });
