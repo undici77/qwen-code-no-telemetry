@@ -17,7 +17,7 @@ import type {
   PartUnion,
   Candidate,
 } from '@google/genai';
-import { GenerateContentResponse, FinishReason } from '@google/genai';
+import { GenerateContentResponse, FinishReason } from '../genai-compat.js';
 import type OpenAI from 'openai';
 import { safeJsonParse } from '../../utils/safeJsonParse.js';
 import { createDebugLogger } from '../../utils/debugLogger.js';
@@ -1055,12 +1055,15 @@ function createMediaContentPart(
     const displayName = part.inlineData.displayName || rawMimeType;
 
     if (mediaType === 'image') {
-      if (!modalities.image) {
-        return unsupportedModalityPlaceholder(
-          'image',
-          displayName,
-          requestContext,
-        );
+      const degraded = maybeDegradeMediaPart(
+        'image',
+        modalities.image,
+        displayName,
+        part,
+        requestContext,
+      );
+      if (degraded) {
+        return degraded;
       }
       const dataUrl = `data:${mimeType};base64,${part.inlineData.data}`;
       return {
@@ -1073,12 +1076,15 @@ function createMediaContentPart(
     }
 
     if (mimeType === 'application/pdf') {
-      if (!modalities.pdf) {
-        return unsupportedModalityPlaceholder(
-          'pdf',
-          displayName,
-          requestContext,
-        );
+      const degraded = maybeDegradeMediaPart(
+        'pdf',
+        modalities.pdf,
+        displayName,
+        part,
+        requestContext,
+      );
+      if (degraded) {
+        return degraded;
       }
       const filename = part.inlineData.displayName || 'document.pdf';
       return {
@@ -1100,6 +1106,15 @@ function createMediaContentPart(
       }
       const format = getAudioFormat(mimeType);
       if (format) {
+        const rejected = maybeRejectMediaPart(
+          'audio',
+          displayName,
+          part,
+          requestContext,
+        );
+        if (rejected) {
+          return rejected;
+        }
         const rawData = part.inlineData.data;
         let data: string;
         if (requestContext.useAudioDataUri !== false) {
@@ -1122,12 +1137,15 @@ function createMediaContentPart(
     }
 
     if (mediaType === 'video') {
-      if (!modalities.video) {
-        return unsupportedModalityPlaceholder(
-          'video',
-          displayName,
-          requestContext,
-        );
+      const degraded = maybeDegradeMediaPart(
+        'video',
+        modalities.video,
+        displayName,
+        part,
+        requestContext,
+      );
+      if (degraded) {
+        return degraded;
       }
       return {
         type: 'video_url' as const,
@@ -1151,12 +1169,15 @@ function createMediaContentPart(
     const mediaType = getMediaType(mimeType);
 
     if (mediaType === 'image') {
-      if (!modalities.image) {
-        return unsupportedModalityPlaceholder(
-          'image',
-          filename,
-          requestContext,
-        );
+      const degraded = maybeDegradeMediaPart(
+        'image',
+        modalities.image,
+        filename,
+        part,
+        requestContext,
+      );
+      if (degraded) {
+        return degraded;
       }
       return {
         type: 'image_url' as const,
@@ -1168,8 +1189,15 @@ function createMediaContentPart(
     }
 
     if (mimeType === 'application/pdf') {
-      if (!modalities.pdf) {
-        return unsupportedModalityPlaceholder('pdf', filename, requestContext);
+      const degraded = maybeDegradeMediaPart(
+        'pdf',
+        modalities.pdf,
+        filename,
+        part,
+        requestContext,
+      );
+      if (degraded) {
+        return degraded;
       }
       return {
         type: 'file' as const,
@@ -1181,12 +1209,15 @@ function createMediaContentPart(
     }
 
     if (mediaType === 'video') {
-      if (!modalities.video) {
-        return unsupportedModalityPlaceholder(
-          'video',
-          filename,
-          requestContext,
-        );
+      const degraded = maybeDegradeMediaPart(
+        'video',
+        modalities.video,
+        filename,
+        part,
+        requestContext,
+      );
+      if (degraded) {
+        return degraded;
       }
       return {
         type: 'video_url' as const,
@@ -1206,6 +1237,15 @@ function createMediaContentPart(
       }
       const format = getAudioFormat(mimeType);
       if (format) {
+        const rejected = maybeRejectMediaPart(
+          'audio',
+          filename,
+          part,
+          requestContext,
+        );
+        if (rejected) {
+          return rejected;
+        }
         // Unlike the inline branch (data: URI), the upload channel passes
         // the bare URL — DashScope's input_audio.data accepts either, and
         // oss:// references are resolved server-side via the
@@ -1233,6 +1273,63 @@ function createMediaContentPart(
   }
 
   return null;
+}
+
+function maybeRejectMediaPart(
+  modality: string,
+  displayName: string,
+  part: Part,
+  requestContext: RequestContext,
+): OpenAIContentPart | null {
+  const rejection = requestContext.mediaRejection;
+  if (!rejection) return null;
+  const reason =
+    rejection.degradedParts && !rejection.degradedParts.has(part)
+      ? rejection.fallbackReason
+      : rejection.reason;
+  return reason
+    ? rejectedMediaPlaceholder(modality, displayName, reason, requestContext)
+    : null;
+}
+
+function maybeDegradeMediaPart(
+  modality: string,
+  supported: boolean | undefined,
+  displayName: string,
+  part: Part,
+  requestContext: RequestContext,
+): OpenAIContentPart | null {
+  if (!supported) {
+    return unsupportedModalityPlaceholder(
+      modality,
+      displayName,
+      requestContext,
+    );
+  }
+  return maybeRejectMediaPart(modality, displayName, part, requestContext);
+}
+
+function rejectedMediaPlaceholder(
+  modality: string,
+  displayName: string,
+  reason: string,
+  requestContext: RequestContext,
+): OpenAIContentPart {
+  debugLogger.warn(
+    `Provider rejected ${modality} input for model '${requestContext.model}' (400: ${reason}). ` +
+      `Replacing with text placeholder: ${displayName}`,
+  );
+  const recoveryHint =
+    modality === 'pdf'
+      ? ' To extract text from the PDF file, try using skills if applicable, or guide user to install pdf skill by running this slash command:\n/extensions install https://github.com/anthropics/skills:document-skills'
+      : '';
+  return {
+    type: 'text' as const,
+    text:
+      `[Omitted ${modality} file: "${displayName}". ` +
+      `The model endpoint rejected the request with HTTP 400 (${reason}), ` +
+      `so this ${modality} was omitted to let the request continue.${recoveryHint}]`,
+  };
 }
 
 /**

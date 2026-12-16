@@ -408,7 +408,7 @@ const TAGGED = [
   'packages/core/src/memory/refresh.ts',
   'packages/core/src/core/openaiContentGenerator/converter.ts',
   'packages/cli/src/config/config.ts',
-  'packages/cli/src/config/settingsSchema.ts',
+  'packages/settings/src/config/settingsSchema.ts',
   'packages/cli/src/ui/statusLinePresets.ts',
   'packages/cli/src/ui/hooks/useStatusLine.ts',
   'packages/core/src/tools/artifact/create-publisher.ts',
@@ -422,6 +422,9 @@ const TAGGED = [
   'packages/web-templates/src/insight/vite.config.mjs',
   'packages/web-templates/src/insight/src/fork-entry.ts',
   'packages/cli/src/serve/managed-local-runtime.ts',
+  'packages/cli/src/serve/managed-local-serve.ts',
+  'packages/cli/src/serve/managed-web-serve.ts',
+  'packages/cli/src/serve/server.ts',
   'packages/cli/vitest.config.ts',
 ];
 const tagCount = (f) => (read(f).match(/\[no-telemetry fork\]/g) ?? []).length;
@@ -878,6 +881,46 @@ check(
   })(),
   'a new caller re-opens the JAR download',
 );
+// §25: the Java server's OTLP export must stay out of the shell's reach.
+check(
+  '§25 Managed server telemetry cannot be switched on from the environment',
+  (() => {
+    const src = read('packages/cli/src/serve/managed-local-serve.ts');
+    return (
+      !src.includes("startsWith('QWEN_MANAGED_AGENT_TELEMETRY_')") &&
+      src.includes("'qwen.managed-agent.telemetry.enabled': false") &&
+      src.includes(
+        "'qwen.managed-agent.telemetry.metrics-export-enabled': false",
+      )
+    );
+  })(),
+  'the Java server would export traces/metrics to the OTLP endpoint in the env',
+);
+// §26: the daemon must never fetch an image URL that model output names.
+check(
+  '§26 no production code mounts the image proxy',
+  (() => {
+    try {
+      return !execFileSync(
+        'git',
+        [
+          'grep',
+          '-lE',
+          '(import|from|import\\()[^;]*image-proxy',
+          '--',
+          'packages/*.ts',
+          'packages/*.tsx',
+          ':!*.test.ts',
+          ':!*.test.tsx',
+        ],
+        { encoding: 'utf8', maxBuffer: LIST_BUFFER },
+      ).trim();
+    } catch (error) {
+      return error.status === 1; // git grep: no match
+    }
+  })(),
+  'a remote markdown image would make the daemon contact any host the model names',
+);
 
 // ── Dependencies: no OpenTelemetry in any manifest, lockfile or install ─────
 // The §12 gates above read source only. A merge or `pnpm install` can still
@@ -905,6 +948,12 @@ check(
   'no @opentelemetry package installed in node_modules/.pnpm',
   otelInstalled.length === 0,
   `${otelInstalled.slice(0, 3).join(', ')} — fix: corepack pnpm install`,
+);
+// nodeLinker is `hoisted`, so packages land here and .pnpm stays almost empty.
+check(
+  'no @opentelemetry package hoisted into node_modules',
+  !existsSync('node_modules/@opentelemetry'),
+  'fix: corepack pnpm install',
 );
 
 // ── §22 the vendored Harness tree stays out of the fork's build graph ───────

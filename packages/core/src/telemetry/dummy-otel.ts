@@ -69,6 +69,7 @@ export const trace = {
   setSpan: (ctx: any, _span: any) => ctx,
   deleteSpan: (ctx: any) => ctx,
   getSpanContext: (_ctx?: any): any => undefined,
+  isSpanContextValid: (ctx?: any): boolean => isSpanContextValid(ctx),
   wrapSpanContext: (spanContext: any) => ({
     spanContext: () => spanContext,
   }),

@@ -19,11 +19,9 @@ import {
   type AcpSessionBridge,
   type BridgeSessionExecutionSnapshot,
 } from '@qwen-code/acp-bridge/bridgeTypes';
-import {
-  SessionOrganizationService,
-  SessionService,
-  Storage,
-} from '@qwen-code/qwen-code-core';
+import { Storage } from '@qwen-code/qwen-code-core/config/storage.js';
+import { SessionOrganizationService } from '@qwen-code/qwen-code-core/services/session-organization-service.js';
+import { SessionService } from '@qwen-code/qwen-code-core/services/sessionService.js';
 import { ApprovalMode } from '@qwen-code/qwen-code-core/config/approval-mode.js';
 import { CreateSubSessionTool } from '@qwen-code/qwen-code-core/tools/create-sub-session.js';
 import { PermissionManager } from '@qwen-code/qwen-code-core/permissions/permission-manager.js';
@@ -142,6 +140,7 @@ describe('sub-session launcher', () => {
 
   it('keeps scheduled-task run titles flat and persists their attribution', async () => {
     const fake = makeFakeBridge();
+    const send = vi.spyOn(fake.bridge, 'sendPrompt');
     const launcher = createSubSessionLauncher({
       getBridge: () => fake.bridge,
       boundWorkspace: WS,
@@ -159,6 +158,9 @@ describe('sub-session launcher', () => {
     expect(fake.spawns[0]).toMatchObject({
       sourceType: 'default',
       sourceId: 'scheduled_task_run:task-1',
+    });
+    expect(send.mock.calls[0][1]).toMatchObject({
+      _meta: { 'qwen.daemon.followupSuggestionCount': 0 },
     });
     expect(fake.names[0]?.displayName).toBe('Hourly review');
     expect(fake.names[0]?.titleSource).toBe('auto');

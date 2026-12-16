@@ -62,6 +62,7 @@ import {
   logApiResponse,
   logStartSession,
   logUserPrompt,
+  logPromptSuggestion,
   logToolCall,
   logLoopDetected,
   logFlashFallback,
@@ -103,6 +104,7 @@ import {
   StartSessionEvent,
   ToolCallEvent,
   UserPromptEvent,
+  PromptSuggestionEvent,
   RipgrepFallbackEvent,
   RipgrepRuntimeRecoveryEvent,
   SkillLaunchEvent,
@@ -163,6 +165,22 @@ describe('loggers', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('exports generated counts and zero-duration measurements', () => {
+    logPromptSuggestion(
+      makeFakeConfig({ sessionId: 'test-session-id' }),
+      new PromptSuggestionEvent({
+        outcome: 'generated',
+        generation_ms: 0,
+        generated_count: 2,
+      }),
+    );
+    expect(mockLogger.emit.mock.lastCall?.[0].attributes).toMatchObject({
+      outcome: 'generated',
+      generation_ms: 0,
+      generated_count: 2,
+    });
   });
 
   const TS = '2025-01-01T00:00:00.000Z';

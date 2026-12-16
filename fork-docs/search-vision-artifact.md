@@ -23,7 +23,7 @@ Upstream's `web-search.ts` is a large, actively-changed DashScope implementation
 |`docs/developers/tools/web-search.md`|**fork**|`merge=ours`|Fork documentation.|
 |`packages/core/src/config/config.ts` (`webSearch` field docstring)|mixed|small additive hunk|Fork comment marks SerpApi the only backend and upstream's keys inert. Comment only — no behaviour change, but NOT byte-identical to upstream.|
 |`packages/cli/src/config/config.ts` (`resolveWebSearchSettings`)|mixed|small additive hunk|Upstream body preserved; four SerpApi keys appended, tagged.|
-|`packages/cli/src/config/settingsSchema.ts` (`webSearch` block)|mixed|small additive hunk|Upstream keys kept so the block stays upstream-shaped; descriptions are fork-owned.|
+|`packages/settings/src/config/settingsSchema.ts` (`webSearch` block)|mixed|small additive hunk|Upstream keys kept so the block stays upstream-shaped; descriptions are fork-owned.|
 
 **Upstream's DashScope keys are accepted and inert.** `model`, `webExtractor`, `baseUrl` and `apiKeyEnv` stay in the schema and the resolver because deleting them would re-open a conflict in three files for no privacy gain — the fork has no DashScope backend, so no code path can turn those values into a request. They are documented as ignored in `settingsSchema.ts`, `settings.schema.json` and the tool docs.
 
@@ -121,7 +121,7 @@ return (
 |`packages/core/src/tools/artifact/create-publisher.ts`|mixed|small additive hunk|One tagged call wrapping the kind before upstream's `switch`. The `host`/`oss` branches stay in the file and stay type-valid, just unreachable.|
 |`packages/core/src/tools/artifact/artifact-tool.ts`|mixed|small additive hunk|Tagged `requiresUserInteraction()` override — the existing upstream lever (same one `exitPlanMode` uses) that forces `'ask'` past YOLO and AUTO_EDIT.|
 |`packages/core/src/tools/artifact/create-publisher.test.ts`|mixed|small additive hunk|Upstream asserted `HostPublisher`/`OssPublisher`; retagged to assert the collapse to `LocalPublisher`.|
-|`packages/cli/src/config/settingsSchema.ts` (`artifact.publisher`)|mixed|description text only|`'host'`/`'oss'` stay in the enum so the block keeps upstream's shape; the description says they are accepted and ignored. Keys are **not** deleted. Regenerate the vscode schema copy after editing.|
+|`packages/settings/src/config/settingsSchema.ts` (`artifact.publisher`)|mixed|description text only|`'host'`/`'oss'` stay in the enum so the block keeps upstream's shape; the description says they are accepted and ignored. Keys are **not** deleted. Regenerate the vscode schema copy after editing.|
 
 **No escape hatch, by design.** There is deliberately no env var or settings key that re-arms remote publishing. Re-enabling it means editing `no-remote-publish.ts`, so the decision is always visible in a diff. Do not add a bypass "for convenience".
 

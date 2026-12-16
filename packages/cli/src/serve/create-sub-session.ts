@@ -69,8 +69,15 @@ import {
   isBranchWorktreeCreationSupported,
   resolveBranchWorktreeBaseCheckout,
 } from './branch-worktree-preparation.js';
+import {
+  resolveRefWorktreeBase,
+  resolveSessionWorktreeBase,
+} from './sub-session-worktree-base.js';
+import {
+  mergeSubSessionDependencies,
+  DEFAULT_SUB_SESSION_QUERY_TIMEOUT_MS,
+} from '@qwen-code/qwen-code-core/subSessionConstants';
 import { remoteSessionMarkdownLink } from '@qwen-code/qwen-code-core/tools/remote-session-link.js';
-import { DEFAULT_SUB_SESSION_QUERY_TIMEOUT_MS } from '@qwen-code/qwen-code-core/subSessionConstants';
 import type { SubSessionQuery } from '@qwen-code/qwen-code-core/subSessionConstants';
 import { SessionNotFoundError } from '@qwen-code/acp-bridge/bridgeErrors';
 import {
@@ -94,7 +101,7 @@ import {
   SUB_SESSION_SOURCE_TYPE,
   WORKSPACE_SEND_SOURCE_TYPE,
 } from '@qwen-code/acp-bridge/sessionSource';
-import { isWithinRoot } from '../config/path-comparison.js';
+import { isWithinRoot } from '@qwen-code/settings/config/path-comparison.js';
 import { normalizeSessionIdForLookup } from '@qwen-code/serve/support/config/session-id.js';
 import { writeStderrLine } from '../utils/stdioHelpers.js';
 import {
@@ -378,6 +385,8 @@ export class SubSessionLaunchRefusal extends Error {
 export interface RemoteSubSessionCaller {
   /** The caller's live approval mode at admission. */
   approvalMode: ApprovalMode;
+  /** Inherited automatic-memory opt-out when the parent session opted out. */
+  automaticMemory?: 'off';
   /** A person sent this from the caller's page: keep the target's own mode. */
   byPerson?: boolean;
   assertCurrent(): void;
@@ -1731,6 +1740,7 @@ export function createSubSessionLauncher(
     // depth gate (`assertMayDelegate`) or the per-caller cap below.
     let standalone = false;
     let standaloneService: StandaloneSubSessionService | undefined;
+    let inheritedAutomaticMemory: 'off' | undefined;
     if (remote) {
       // The caller lives in another workspace, and its launcher ran the
       // caller-side checks. Daemon-owned directories mean nothing there.
@@ -1740,8 +1750,14 @@ export function createSubSessionLauncher(
         );
       }
       remote.assertCurrent();
+      inheritedAutomaticMemory = remote.automaticMemory;
     } else {
       const caller = bridge.getSessionSummary(info.callerSessionId);
+      const callerSnapshot = bridge.getSessionExecutionSnapshot?.(
+        info.callerSessionId,
+      );
+      inheritedAutomaticMemory =
+        callerSnapshot?.automaticMemoryOptOut === true ? 'off' : undefined;
       standalone = isReservedStandaloneSessionSourceType(caller.sourceType);
       standaloneService = standalone
         ? getStandaloneSessionService?.()
@@ -1940,6 +1956,9 @@ export function createSubSessionLauncher(
             ...(info.sourceType ? { sourceType: info.sourceType } : {}),
             ...(info.sourceId ? { sourceId: info.sourceId } : {}),
             ...(info.model ? { modelServiceId: info.model } : {}),
+            ...(inheritedAutomaticMemory
+              ? { automaticMemory: inheritedAutomaticMemory }
+              : {}),
           },
           info.prompt,
         );
@@ -1962,19 +1981,41 @@ export function createSubSessionLauncher(
             runtimeBaseDir,
             worktreeRoot,
           });
-          const base = await resolveBranchWorktreeBaseCheckout({
-            workspaceCwd: boundWorkspace,
-            sessionId: info.callerSessionId,
-            worktreeRoot,
-            snapshot: bridge.getSessionExecutionSnapshot(info.callerSessionId),
-            sidecarPath: service.getWorktreeSessionPath(info.callerSessionId),
-          });
+          const base = info.baseSessionId
+            ? await resolveSessionWorktreeBase({
+                bridge,
+                workspaceCwd: boundWorkspace,
+                baseSessionId: info.baseSessionId,
+                service,
+                worktreeRoot,
+              })
+            : info.baseRef
+              ? await resolveRefWorktreeBase({
+                  workspaceCwd: boundWorkspace,
+                  baseRef: info.baseRef,
+                  worktreeRoot,
+                })
+              : await resolveBranchWorktreeBaseCheckout({
+                  workspaceCwd: boundWorkspace,
+                  sessionId: info.callerSessionId,
+                  worktreeRoot,
+                  snapshot: bridge.getSessionExecutionSnapshot(
+                    info.callerSessionId,
+                  ),
+                  sidecarPath: service.getWorktreeSessionPath(
+                    info.callerSessionId,
+                  ),
+                });
           if (
             !base ||
             !(await isBranchWorktreeCreationSupported(base, worktreeRoot))
           ) {
             throw new Error(
-              'Cannot create a worktree from the parent checkout.',
+              info.baseSessionId
+                ? `Cannot create a worktree from base session ${info.baseSessionId}.`
+                : info.baseRef
+                  ? `Cannot create a worktree from baseRef ${JSON.stringify(info.baseRef)}.`
+                  : 'Cannot create a worktree from the parent checkout.',
             );
           }
           const originalHeadCommit = await getHeadCommit(base.repoTop);
@@ -2018,13 +2059,29 @@ export function createSubSessionLauncher(
           };
           worktree = meta;
           attachWorktree = async (sessionId) => {
+            // Resolved here, not at meta construction: the new session's own
+            // id is only known after spawn, and a stack must not record a
+            // self-edge. Ids are stored in lookup form because the base was
+            // resolved that way and both stack derivations compare ids
+            // exactly — a raw upper-case UUID would persist an id no session
+            // matches.
+            const dependsOnSessionIds = mergeSubSessionDependencies(
+              info.dependsOnSessionIds?.map(normalizeSessionIdForLookup),
+              info.baseSessionId === undefined
+                ? undefined
+                : normalizeSessionIdForLookup(info.baseSessionId),
+              sessionId,
+            );
+            const owned = dependsOnSessionIds
+              ? { ...meta, dependsOnSessionIds }
+              : meta;
             const changed = await bridge.changeSessionCwd(sessionId, {
               path: worktreePath,
               allowedRoots: [git.getUserWorktreesDir()],
             });
             if (changed.newCwd !== canonicalPath)
               throw new Error('Sub-session worktree relocation failed.');
-            bridge.setSessionWorktree(sessionId, meta);
+            bridge.setSessionWorktree(sessionId, owned);
             try {
               await createWorktreeSessionMarkerExclusive(
                 worktreePath,
@@ -2048,6 +2105,7 @@ export function createSubSessionLauncher(
                 originalBranch: base.branch,
                 originalHeadCommit,
                 worktreeBase: base.headCommit,
+                ...(dependsOnSessionIds ? { dependsOnSessionIds } : {}),
               },
             );
             return () => {
@@ -2076,6 +2134,9 @@ export function createSubSessionLauncher(
             (byPerson ? WORKSPACE_SEND_SOURCE_TYPE : SUB_SESSION_SOURCE_TYPE),
           ...(info.sourceId ? { sourceId: info.sourceId } : {}),
           ...(info.model ? { modelServiceId: info.model } : {}),
+          ...(inheritedAutomaticMemory
+            ? { automaticMemory: inheritedAutomaticMemory }
+            : {}),
         });
         spawnedSession = sub;
         if (attachWorktree) {
@@ -2217,7 +2278,8 @@ export function createSubSessionLauncher(
           markPromptAdmitted();
         };
         // A scheduled run's caller is not who sent it.
-        const source = isScheduledTaskRunSource(info)
+        const scheduled = isScheduledTaskRunSource(info);
+        const source = scheduled
           ? undefined
           : remote
             ? remote.source
@@ -2242,7 +2304,9 @@ export function createSubSessionLauncher(
                         [DAEMON_INPUT_ANNOTATIONS_META_KEY]: [source],
                       },
                     }
-                  : {}),
+                  : scheduled
+                    ? { _meta: { 'qwen.daemon.followupSuggestionCount': 0 } }
+                    : {}),
               } as Parameters<AcpSessionBridge['sendPrompt']>[1],
               dispatchSignal ??
                 (remote || guardedSent ? stopAc.signal : undefined),
@@ -2889,6 +2953,18 @@ export function createSubSessionLauncher(
   const waiters = new Map<string, Set<() => void>>();
   const activeOutgoing = new Map<string, number>();
   const activeFirstTurn = new Map<string, number>();
+  // Records a parked wait still has to read, refcounted across concurrent
+  // waits. Evicting one would report a task that completed during the wait as
+  // unavailable, so trimming skips them until that wait settles.
+  const pinned = new Map<OutgoingSubSessionTask, number>();
+  // One rule for both the snapshot and the rows a parked wait pins, so an
+  // untrusted bridge cannot pin rows its wait can never read.
+  const isVisibleOutgoing = (
+    task: OutgoingSubSessionTask,
+    trusted: boolean | undefined,
+  ): boolean =>
+    !task.byPerson &&
+    (trusted || (!task.daemonLink && task.workspaceCwd === boundWorkspace));
   const trimOutgoing = (
     list: OutgoingSubSessionTask[],
     keep?: OutgoingSubSessionTask,
@@ -2900,7 +2976,8 @@ export function createSubSessionLauncher(
       // only trimmable one. Evicting it here would drop the result before any
       // waiter re-snapshots, reporting a completed task as unavailable.
       const settled = list.findIndex(
-        (entry) => entry.status !== 'running' && entry !== keep,
+        (entry) =>
+          entry.status !== 'running' && entry !== keep && !pinned.has(entry),
       );
       if (settled === -1) break;
       results.delete(list[settled]!);
@@ -2932,11 +3009,8 @@ export function createSubSessionLauncher(
     const snapshot = () => {
       const bridge = getBridge();
       const trusted = bridge && isTrusted?.(bridge);
-      const visible = (outgoing.get(key) ?? []).filter(
-        (task) =>
-          !task.byPerson &&
-          (trusted ||
-            (!task.daemonLink && task.workspaceCwd === boundWorkspace)),
+      const visible = (outgoing.get(key) ?? []).filter((task) =>
+        isVisibleOutgoing(task, trusted),
       );
       const ids = taskIds ?? [...new Set(visible.map((task) => task.id))];
       const tasks = ids.map((taskId) => {
@@ -2971,6 +3045,19 @@ export function createSubSessionLauncher(
     const initial = snapshot();
     if (!initial.timedOut || timeoutMs === 0) return initial;
 
+    const heldBridge = getBridge();
+    const heldTrusted = heldBridge && isTrusted?.(heldBridge);
+    const heldVisible = (outgoing.get(key) ?? []).filter((task) =>
+      isVisibleOutgoing(task, heldTrusted),
+    );
+    // A duplicated id reads as `unavailable`, so pinning both records would
+    // hold rows no wait can read for the whole park.
+    const held = heldVisible.filter(
+      (task) =>
+        taskIds?.includes(task.id) &&
+        heldVisible.filter((other) => other.id === task.id).length === 1,
+    );
+    for (const task of held) pinned.set(task, (pinned.get(task) ?? 0) + 1);
     return new Promise<typeof initial>((resolve, reject) => {
       const listeners = waiters.get(key) ?? new Set<() => void>();
       const cleanup = () => {
@@ -2978,6 +3065,18 @@ export function createSubSessionLauncher(
         cancellation.removeEventListener('abort', abort);
         listeners.delete(changed);
         if (!listeners.size) waiters.delete(key);
+        for (const task of held) {
+          const left = (pinned.get(task) ?? 1) - 1;
+          if (left > 0) pinned.set(task, left);
+          else pinned.delete(task);
+        }
+        // Run the trim the pins deferred, so the list does not stay over its
+        // cap until an unrelated launch or settlement. trimOutgoing skips
+        // pinned rows itself, so a sibling wait — here or in another caller —
+        // must not suppress the rows this one just released. Every caller
+        // snapshots before cleaning up, so no waiter loses a row it still has
+        // to read.
+        trimOutgoing(outgoing.get(key) ?? []);
       };
       const abort = () => {
         cleanup();
@@ -2991,8 +3090,9 @@ export function createSubSessionLauncher(
         }
       };
       const timer = setTimeout(() => {
+        const current = snapshot();
         cleanup();
-        resolve(snapshot());
+        resolve(current);
       }, timeoutMs);
       timer.unref();
       listeners.add(changed);
@@ -3162,9 +3262,17 @@ export function createSubSessionLauncher(
         outstandingRemoteCompletions -= 1;
       };
     }
+    const callerSnapshot = bridge.getSessionExecutionSnapshot?.(
+      info.callerSessionId,
+    );
+    const callerAutomaticMemory =
+      callerSnapshot?.automaticMemoryOptOut === true ? 'off' : undefined;
     try {
       return await target.launcher.launchForRemoteCaller(local, {
         approvalMode: callerApproval.mode,
+        ...(callerAutomaticMemory
+          ? { automaticMemory: callerAutomaticMemory }
+          : {}),
         ...(byPerson ? { byPerson: true } : {}),
         assertCurrent: assertTargetCurrent,
         deliverCompletion: async (notification) => {

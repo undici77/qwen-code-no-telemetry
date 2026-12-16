@@ -38,6 +38,7 @@ This file is the policy and the merge runbook. The per-patch reference and the r
 |23|HTML Export Renderer Is Inlined|this file|
 |24|Insight Report Bundles Its Libraries|this file|
 |25|Managed Server JAR Is Never Downloaded|this file|
+|26|Remote Markdown Images Are Never Fetched|this file|
 
 Before changing any prose here, run `node scripts/check-doc-split.mjs <old.md> <new.md>...` against the old text: it proves every line survived.
 
@@ -118,6 +119,7 @@ Every successful merge REQUIRES:
 9.  **TEST SUITE ALIGNMENT**: The suites that cannot run against the dummy layer are excluded **by name** in `packages/core/vitest.config.ts` (9 at v0.27.3, down from 18 once each of the other nine was proved to compile and pass). The list is hand-curated, NOT "every `packages/core/src/telemetry/*.test.ts` except `uiTelemetry.test.ts`" — 25 of the directory's 34 suites run today (610 tests, all passing at v0.27.3), because that config's `resolve.alias` maps `@opentelemetry/api` to `src/telemetry/dummy-otel.ts` and five more otel packages to local fork modules, so a suite that imports only those names compiles and passes. Applying a glob exclusion silently deletes passing coverage. When upstream adds or changes a telemetry suite, run every file in the directory (including the excluded ones, through a scratch config that drops the list) and exclude only what fails, naming one of four causes: it imports an otel package the alias list does NOT cover (`loggers`, `session-events`: `api-logs`; `file-exporters`, `daemon-tracing`: `core`); it imports a module the fork deleted (`sdk`: `otlp-urls.ts`); it asserts span, context or trace-flag behavior the dummy discards (`tracer`, `session-tracing`, `session-context`); or it tests the `QwenLogger` upload/retry/proxy logic the fork stubbed out (`qwen-logger`). A suite on the list that now passes comes off it.
     `packages/cli` has no otel alias, so its suites import `dummy-otel.js` directly (§12). A cli suite that drives real otel globals (`setGlobalTracerProvider`, `setGlobalPropagator`, `setGlobalContextManager`) cannot compile or run against the dummy and is excluded by name in both `packages/cli/vitest.config.ts` and `packages/cli/tsconfig.json` (the build compiles tests): `hosted-harness-route-telemetry.test.ts` since v0.29.10.
     v0.30.0 added four core suites to the list: `stream-context` (installs a real ContextManager), `logging-content-generator.failure-reason` and `log-to-span-processor.model-failure` (both import `api-logs`), and `core-tool-scheduler-span-metadata` (asserts span ERROR status, which the dummy `safeSetStatus` discards). The new cli suite `hosted-workspace-tool-tracing.test.ts` runs: it mocks `dummy-otel.js` instead of `@opentelemetry/api`.
+    v0.30.3 moved the settings schema: `packages/cli/src/config/settingsSchema.ts` is now a one-line re-export and the content, fork defaults included, lives in `packages/settings/src/config/settingsSchema.ts`. When upstream turns a patched file into such a shim, 3-way merge the fork edits into the new path (`git merge-file`); resolving to either side alone drops the §1, §1.5, §1.7 and §19 defaults.
 10. **WEBSEARCH/SERPAPI CHECK** ⚠️ See Section 1.5: Verify the built-in `web_search` tool still uses SerpApi backend and NOT DashScope/Google/GLM/Tavily. The guarantee is a test, not a grep:
     ```bash
     cd packages/core && npx vitest run src/tools/serpapi-web-search.test.ts src/tools/web-search.test.ts
@@ -128,7 +130,7 @@ Every successful merge REQUIRES:
     # tree on purpose (inert keys + the tests that prove they stay inert).
     grep -n "serpapi-web-search" packages/core/src/tools/web-search.ts
     # The shim must still re-export the fork backend.
-    grep -c "\[no-telemetry fork\]" packages/core/src/config/config.ts packages/cli/src/config/config.ts packages/cli/src/config/settingsSchema.ts
+    grep -c "\[no-telemetry fork\]" packages/core/src/config/config.ts packages/cli/src/config/config.ts packages/settings/src/config/settingsSchema.ts
     # Each must report >=1. These three carry the §1.5 guards stating that
     # upstream's model/baseUrl/apiKeyEnv values are inert. They were the files
     # no documented checklist looked at: a merge can strip them and every other
@@ -305,7 +307,14 @@ Every successful merge REQUIRES:
 
     ```bash
     grep -n "installManagedLocalRuntime" packages/cli/src/serve/managed-local-runtime.ts   # zero lines
-    cd packages/cli && npx vitest run src/serve/managed-local-runtime.test.ts
+    cd packages/cli && npx vitest run src/serve/managed-local-runtime.test.ts src/serve/managed-local-serve.test.ts
+    ```
+
+24. **IMAGE PROXY CHECK** ⚠️ See Section 26: the daemon must not fetch images named in model output.
+
+    ```bash
+    grep -n "image-proxy.js" packages/cli/src/serve/server.ts packages/cli/src/serve/managed-web-serve.ts   # zero lines
+    cd packages/cli && npx vitest run src/serve/server-image-proxy-mount.test.ts src/serve/managed-web-serve.test.ts
     ```
 
 ---
@@ -495,7 +504,17 @@ Upstream's `/insight` report (`packages/cli/src/services/insight/generators/Temp
 
 **The fork patch**: the resolver throws where it used to call `installManagedLocalRuntime()`, naming the directory to install into and `QWEN_MANAGED_LOCAL_RUNTIME_DIR`. A runtime the user supplies (that variable, a `managed-runtime/` directory beside the CLI entry, or the cache directory) is still validated and used. `managed-local-download.ts` stays as upstream wrote it, with no caller.
 
-The Java server's own OpenTelemetry tracing is off by default, and the CLI strips every `QWEN_MANAGED_AGENT_*` and `SPRING_*` variable before starting it, so tracing cannot be switched on from the user's shell. It is still a third-party binary: auditing it is the user's call when they choose to install one.
+The Java server's own OpenTelemetry tracing is off by default, and the CLI strips every `QWEN_MANAGED_AGENT_*` and `SPRING_*` variable before starting it, so tracing cannot be switched on from the user's shell. Since v0.30.3 that is a fork patch: upstream lets `QWEN_MANAGED_AGENT_TELEMETRY_*` through `managedLocalJavaEnvironment()` (`managed-local-serve.ts`), which would export traces to the OTLP endpoint in the environment. The fork removes the exception and also forces both telemetry switches to `false` in `SPRING_APPLICATION_JSON`, which outranks any other environment spelling. It is still a third-party binary: auditing it is the user's call when they choose to install one.
 
-**On merge**: if upstream renames the resolver or adds another caller of the download module, `check:context` fails (it asserts the refusal and that no production file imports `managed-local-download`). Re-apply the refusal; never restore the download.
+**On merge**: if upstream renames the resolver or adds another caller of the download module, `check:context` fails (it asserts the refusal and that no production file imports `managed-local-download`). Re-apply the refusal; never restore the download. It also asserts the telemetry strip and the two forced `false` values.
+
+---
+
+## 26. Remote Markdown Images Are Never Fetched
+
+v0.30.1 added `GET /image-proxy?url=…` (`packages/cli/src/serve/routes/image-proxy.ts`): the Web Shell rewrites every `![](https://host/…)` in an interactive transcript to it, and the daemon fetches the URL as soon as the message renders. Until then the Web Shell CSP (`img-src 'self' data: blob:`) blocked such images. The proxy has SSRF guards, but they only protect private addresses: any public host named in model output is contacted with no click, which reveals the user's IP and lets a prompt injection carry conversation data out in the query string.
+
+**The fork patch** is the omission of both mounts, in `server.ts` and `managed-web-serve.ts`. The browser's request gets a 404 from the daemon and `MarkdownImage` shows its existing fallback: the alt text, or the URL when there is none. `image-proxy.ts` and the Web Shell client stay as upstream wrote them; the route has no caller. The CSP must keep blocking remote `img-src`.
+
+**On merge**: `check:context` fails if any production file imports the route again. Never mount it, and never widen `img-src`.
 

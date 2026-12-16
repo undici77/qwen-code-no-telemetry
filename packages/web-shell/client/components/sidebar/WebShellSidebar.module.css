@@ -1219,6 +1219,10 @@ button.livePendingSession:hover {
   cursor: pointer;
 }
 
+.sessionRow[role='status'] {
+  pointer-events: none;
+}
+
 .sessionRow:where([data-session-reorder]) {
   background: var(--session-reorder-bg, var(--sidebar-background));
 }
@@ -1363,6 +1367,25 @@ button.livePendingSession:hover {
   flex: 0 0 auto;
   border-radius: 999px;
   background: currentColor;
+}
+
+/* Stacked-child position. A permanent structural indicator like the parent
+   toggle, not a transient status marker, so it stays put on hover and lives
+   outside the meta slot the row actions overlay. Non-interactive: the jump
+   lives in the details card and the chat header. */
+.sessionStackBadge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding-inline: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sidebar-foreground) 6%, transparent);
+  color: var(--muted-foreground);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
 .sessionTreeToggle[data-child-status='running'] .sessionTreeCountBadgeDot {
@@ -2110,6 +2133,7 @@ button.livePendingSession:hover {
 
 /* Two-line mobile/touch secondary metadata row aligned with the title start. */
 .sessionSecondaryMeta {
+  --session-secondary-meta-height: 20px;
   flex: 1 0 100%;
   min-width: 0;
   max-width: 100%;
@@ -2118,6 +2142,10 @@ button.livePendingSession:hover {
   align-items: center;
   gap: 4px 6px;
   padding-inline-end: 4px;
+}
+
+.sessionSecondaryMetaPlaceholder {
+  height: var(--session-secondary-meta-height);
 }
 
 .sessionSecondaryMeta [data-web-shell-pr-badge] {
@@ -2158,12 +2186,12 @@ button.livePendingSession:hover {
 
 .sessionSecondaryMeta .sessionSourceIcon {
   width: 18px;
-  height: 20px;
+  height: var(--session-secondary-meta-height);
 }
 
 .sessionSecondaryMeta .sessionAttention,
 .sessionSecondaryMeta .sessionContinuation {
-  height: 20px;
+  height: var(--session-secondary-meta-height);
   font-size: 11px;
   line-height: 18px;
 }
@@ -2173,7 +2201,7 @@ button.livePendingSession:hover {
   align-items: center;
   gap: 3px;
   max-width: 140px;
-  height: 20px;
+  height: var(--session-secondary-meta-height);
   padding: 0 6px;
   border-radius: 999px;
   background: color-mix(
@@ -2264,6 +2292,7 @@ button.livePendingSession:hover {
   order: 1;
   flex: 1 1 0;
   min-width: 0;
+  max-width: none;
   /* A filled badge otherwise ends 3px from the time, reading as a collision. */
   margin-inline-end: 3px;
   padding: 0;
@@ -2281,6 +2310,13 @@ button.livePendingSession:hover {
    locale; start keeps short labels beside the mirrored icon in RTL. */
 :global([dir='rtl']) .detailedRow .sessionWorktreeBadgeText {
   text-align: start;
+}
+
+/* The filled position pill needs the same breathing room as the branch badge.
+   Its neighbour is the PR number (2px of inline padding, so 8px of ink) or,
+   without a PR, the branch badge (no padding, so exactly 6px). */
+.detailedRow .sessionStackBadge {
+  margin-inline-end: 3px;
 }
 
 @container (max-width: 70px) {
@@ -2331,6 +2367,17 @@ button.livePendingSession:hover {
   color: var(--session-detail-foreground, var(--muted-foreground));
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .detailedRow .sessionSecondaryMeta [data-web-shell-pr-badge]:hover {
+    padding-inline: 2px;
+    background: color-mix(
+      in srgb,
+      var(--muted-foreground, #6b7280) 16%,
+      transparent
+    );
+  }
+}
+
 .sidebar[data-action-sheet] .detailedRow:not(.currentSession)::before {
   grid-column: 1 / 3;
   inset-inline-end: 4px;
@@ -2365,7 +2412,7 @@ button.livePendingSession:hover {
 }
 
 .sidebar[data-action-sheet] .detailedRow .sessionStatusSlot {
-  top: 10px;
+  top: 12px;
 }
 
 .sidebar[data-action-sheet] .detailedRow .sessionMetaSlot {

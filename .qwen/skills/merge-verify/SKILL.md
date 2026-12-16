@@ -86,10 +86,10 @@ grep -r "@opentelemetry" package.json packages/*/package.json | grep -v ":0" || 
 grep -A3 'getInstallationId()' packages/core/src/utils/installationManager.ts | grep "00000000"
 
 # 3. enableAutoUpdate default is false
-grep -A5 'enableAutoUpdate:' packages/cli/src/config/settingsSchema.ts | grep "default: false"
+grep -A5 'enableAutoUpdate:' packages/settings/src/config/settingsSchema.ts | grep "default: false"
 
 # 4. gitCoAuthor default is { commit: false, pr: false }
-grep -A5 'gitCoAuthor:' packages/cli/src/config/settingsSchema.ts | grep "commit: false, pr: false"
+grep -A5 'gitCoAuthor:' packages/settings/src/config/settingsSchema.ts | grep "commit: false, pr: false"
 
 # 5. loggers.ts — the 3 allowed functions forward to uiTelemetryService
 grep -n "uiTelemetryService.addEvent" packages/core/src/telemetry/loggers.ts

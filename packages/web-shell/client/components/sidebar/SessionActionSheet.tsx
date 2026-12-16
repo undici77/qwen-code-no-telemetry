@@ -24,12 +24,14 @@ import {
   type SessionDetailsContentProps,
   type SessionDetailsParentInfo,
 } from './SessionDetailsTooltip';
+import type { SessionStackDetails } from './SessionTreeControls';
 import styles from './WebShellSidebar.module.css';
 
 export type SessionActionSheetItemId =
   | 'copyLink'
   | 'pin'
   | 'rename'
+  | 'branch'
   | 'pullRequests'
   | 'bindPr'
   | 'autofixOpen'
@@ -81,8 +83,10 @@ export interface SessionActionSheetProps {
   workspaceLabel?: string;
   parentSession?: SessionDetailsParentInfo;
   childSessionCount?: number;
+  stack?: SessionStackDetails;
   readOnly?: boolean;
   onRefreshPr?: SessionDetailsContentProps['onRefreshPr'];
+  prActions?: SessionDetailsContentProps['prActions'];
   showDetails: boolean;
   actions: readonly SessionActionSheetItem[];
   groupPicker?: SessionActionSheetGroupPicker;
@@ -100,8 +104,10 @@ export function SessionActionSheet({
   workspaceLabel,
   parentSession,
   childSessionCount,
+  stack,
   readOnly = false,
   onRefreshPr,
+  prActions,
   showDetails,
   actions,
   groupPicker,
@@ -316,8 +322,10 @@ export function SessionActionSheet({
             workspaceLabel={workspaceLabel}
             parentSession={parentSession}
             childSessionCount={childSessionCount}
+            stack={stack}
             readOnly={readOnly}
             onRefreshPr={onRefreshPr}
+            prActions={prActions}
             variant="sheet"
             resetSignal={open}
             onActionTriggered={() => onOpenChange(false)}

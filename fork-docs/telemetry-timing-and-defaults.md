@@ -69,7 +69,7 @@ awk '/^(export )?(async )?function /{fn=$0; sub(/\(.*/,"",fn);
 grep -n "this.usageStatisticsEnabled = " packages/core/src/config/config.ts
 
 # Must be default: false (auto-update off by default)
-grep -A6 "enableAutoUpdate:" packages/cli/src/config/settingsSchema.ts | grep default
+grep -A6 "enableAutoUpdate:" packages/settings/src/config/settingsSchema.ts | grep default
 
 # Must be a no-op returning {} — the only RUM send path
 grep -A2 "async flushToRum" packages/core/src/telemetry/qwen-logger/qwen-logger.ts
@@ -170,7 +170,7 @@ Upstream's microcompaction clears the **oldest** tool results in place once they
 |`packages/core/src/config/clearContextDefaults.ts`|Upstream|`[no-telemetry fork]` tag, `DEFAULT_TOOL_RESULTS_TOTAL_CHARS_THRESHOLD = -1` and `DEFAULT_TOOL_RESULTS_IDLE_MINUTES = -1`.|
 |`packages/core/src/config/config.ts`|Upstream|`?? DEFAULT_TOOL_RESULTS_IDLE_MINUTES` where `clearContextOnIdle` is normalised (upstream has `?? 60`).|
 |`packages/core/src/services/microcompaction/microcompact.ts`|Upstream|`?? DEFAULT_TOOL_RESULTS_IDLE_MINUTES` at both idle-threshold reads (upstream has `?? 60`).|
-|`packages/cli/src/config/settingsSchema.ts`|Upstream|Schema defaults taken from the two constants, descriptions tagged `[no-telemetry fork]`.|
+|`packages/settings/src/config/settingsSchema.ts`|Upstream|Schema defaults taken from the two constants, descriptions tagged `[no-telemetry fork]`.|
 
 **Verify after every merge**:
 

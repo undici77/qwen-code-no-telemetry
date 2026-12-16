@@ -17,7 +17,9 @@ import {
   parseAllowOriginPatterns,
 } from './auth.js';
 import {
+  forwardManagedAcpUpgrade,
   forwardManagedTerminalUpgrade,
+  isManagedAcpUpgradeRequest,
   isManagedTerminalUpgradePath,
   mountManagedLocalWeb,
 } from './managed-local-web.js';
@@ -157,6 +159,8 @@ export async function runManagedWebServe(
   app.use(bearerAuth(token));
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
   app.get('/capabilities', (_req, res) => res.json({ mode: 'managed' }));
+  // [no-telemetry fork] NO_TELEMETRY_GUIDELINES.md §26: upstream's /image-proxy
+  // is not mounted, so a remote image in model output is never fetched.
   mountManagedLocalWeb(app, {
     javaUrl: config.apiUrl,
     signingKey,
@@ -184,6 +188,8 @@ export async function runManagedWebServe(
         head,
         upgradedSockets,
       );
+    } else if (isManagedAcpUpgradeRequest(request, true)) {
+      forwardManagedAcpUpgrade(java, request, socket, head, upgradedSockets);
     } else {
       socket.destroy();
     }
