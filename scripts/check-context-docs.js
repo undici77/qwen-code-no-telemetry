@@ -692,7 +692,8 @@ check(
 // These used to be proved only by vitest files nobody was forced to run
 // together, so a merge could drop one and the single gate command stayed
 // green. Each regex reads the assignment itself, never a schema description.
-const settingsTs = read('packages/cli/src/config/settings.ts');
+// v0.30.6 moved the loader here; the cli path is a re-export.
+const settingsTs = read('packages/settings/src/config/settings.ts');
 check(
   '§1 computeMergedSettings hardcodes enableAutoUpdate:false and gitCoAuthor off, unconditionally',
   /merged\.general = \{\s*\.\.\.merged\.general,\s*enableAutoUpdate: false,\s*gitCoAuthor: \{ commit: false, pr: false \},?\s*\};/.test(

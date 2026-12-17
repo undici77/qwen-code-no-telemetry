@@ -78,6 +78,9 @@ Every path that can leave the device, and the gate that holds it. All are **off 
 |Managed server OTLP export|none since v0.30.3 (§25)|Upstream v0.30.3 passes `QWEN_MANAGED_AGENT_TELEMETRY_*` to the Java server, so the shell could enable trace and metric export. The fork strips them and forces both switches `false`|
 |Remote images in Web Shell markdown|none since v0.30.3 (§26)|Upstream's daemon fetches any image URL in model output through `/image-proxy`, with no click. The fork does not mount the route|
 |Remote OAuth login for `qwen serve` (v0.30.3)|`github.com`, `api.github.com`, or the configured OIDC issuer|Off until the user supplies `serve.oauth` / `--oauth-config` with a client id and an identity allowlist; workspace settings cannot enable it|
+|MCP OAuth token revocation (v0.30.6)|the MCP server's own token issuer|Runs only when the user removes an MCP server or clears its stored OAuth credentials. The endpoint must share the origin of the stored token URL or server URL, over https or loopback|
+|Web Shell Inbox Agent (v0.30.6)|a model provider from the user's own settings|Runs only when the user sends an Inbox message; https or loopback, `redirect: 'error'`|
+|Pull-request features (`gh`)|the repository's GitHub host|Runs the user's own `gh`. The Web Shell calls it from the PR dialogs and `/pr`; the daemon's 5-minute refresh covers only sessions bound to a pull request (`QWEN_SESSION_PR_REFRESH_MINUTES=0` turns it off). Post-fix audit and the strict verifier are off by default|
 
 Two things to keep flagging rather than "fixing": the OSS publisher's object ACL defaults to **`public-read`**, so an artifact you deliberately publish is world-readable at a predictable key unless you set `acl`; and the artifact tool itself is registered by default, which is safe only because of the publisher-default and `ask` gates above. If either gate moves, that becomes a real leak path.
 
@@ -86,7 +89,7 @@ Two things to keep flagging rather than "fixing": the OSS publisher's object ACL
 Read the actual default at each assignment; never infer it from a schema description.
 
 ```bash
-grep -rn "enableAutoUpdate" packages/cli/src/config/settings.ts | grep -v "\.test\."
+grep -rn "enableAutoUpdate" packages/settings/src/config/settings.ts | grep -v "\.test\."
 grep -rn "usageStatisticsEnabled = " packages/core/src/config/config.ts
 grep -rn "00000000-0000-0000-0000-000000000000" packages/core/src/config/installationManager.ts
 grep -rni "publisher ?? 'local'" packages/cli/src/config/config.ts packages/core/src/config/config.ts

@@ -60,12 +60,8 @@ function copyFilesRecursive(source, target, rootSourceDir) {
       copyFilesRecursive(sourcePath, targetPath, rootSourceDir);
     } else {
       const ext = path.extname(item.name);
-      // Copy standard extensions, or .js files in i18n/locales directory
-      // Use path.relative for precise matching to avoid false positives
-      const isLocaleJs =
-        ext === '.js' && normalizedPath.startsWith('i18n/locales/');
       if (
-        (extensionsToCopy.includes(ext) || isLocaleJs) &&
+        extensionsToCopy.includes(ext) &&
         !isBundledSkillDesignDoc(normalizedPath)
       ) {
         fs.copyFileSync(sourcePath, targetPath);
@@ -118,6 +114,15 @@ export function copyFiles({ root = process.cwd() } = {}) {
         );
       }
     }
+  }
+  // Serve compiles src/ into dist/ rather than dist/src/, so its locale
+  // modules go beside the compiled i18n module.
+  if (packageName === 'serve') {
+    fs.cpSync(
+      path.join(sourceDir, 'support', 'i18n', 'locales'),
+      path.join(root, 'dist', 'support', 'i18n', 'locales'),
+      { recursive: true },
+    );
   }
 
   console.log('Successfully copied files.');

@@ -40,7 +40,7 @@ import {
   type ManagedSessionSubject,
 } from '@qwen-code/qwen-code-core/managed-runtime/managed-session-records.js';
 import { managedHookRestoreActivationId } from '@qwen-code/qwen-code-core/managed-runtime/managed-hook-activation.js';
-import { writeStderrLineSafe } from '../utils/stdioHelpers.js';
+import { writeStderrLineSafe } from '@qwen-code/serve/support/utils/stdioHelpers.js';
 import {
   endHookSpan,
   startHookSpan,
@@ -72,6 +72,10 @@ import {
 import type { HostedWorkspaceBrokerOptions } from './hosted-workspace-broker.js';
 import { waitForTurn } from './hosted-turn-wait.js';
 import { hostedShellInputError } from './hosted-shell-input.js';
+import {
+  earlierFieldCandidates,
+  type HostedHookEarlierFields,
+} from './hosted-post-tool-response.js';
 
 export class HostedHookRecoveryRequiredError extends Error {
   constructor() {
@@ -1202,7 +1206,7 @@ export class HostedHookSession {
     fields: Record<string, unknown>,
     signal: AbortSignal,
     prompt?: HostedPromptHookRunner,
-    earlier?: Record<string, unknown>,
+    earlier?: HostedHookEarlierFields,
     toolInputOrder?: HostedToolInputOrder,
   ): Promise<HookOutput | undefined> {
     const key = hostedHookOccurrenceId(event, occurrenceId);
@@ -1245,7 +1249,7 @@ export class HostedHookSession {
     fields: Record<string, unknown>,
     signal: AbortSignal,
     prompt?: HostedPromptHookRunner,
-    earlier?: Record<string, unknown>,
+    earlier?: HostedHookEarlierFields,
     toolInputOrder?: HostedToolInputOrder,
   ): Promise<HookOutput | undefined> {
     await this.ensureReady(signal);
@@ -1262,7 +1266,9 @@ export class HostedHookSession {
       planInput = await readHostedHookPlanInput(this.session.resources, plan);
       if (
         (!plannedFor(plan, planInput, fields) &&
-          !(earlier && plannedFor(plan, planInput, earlier))) ||
+          !earlierFieldCandidates(earlier).some((candidate) =>
+            plannedFor(plan, planInput, candidate),
+          )) ||
         plan.toolInputOrder !== toolInputOrder
       )
         throw new HostedHookInputConflictError();

@@ -106,6 +106,10 @@ const expected = [
 // Top-level await: the first transform of these heavy command modules must
 // finish during collect, not inside the timed test body, or a loaded machine
 // blows the test timeout on import alone.
+// [no-telemetry fork] Load core's telemetry/types -> mcp-tool -> truncation ->
+// read-file import cycle once first: entered from several points at the same
+// time, vite-node deadlocks on it and the run never ends.
+await import('@qwen-code/qwen-code-core/telemetry/types.js');
 const originals = await Promise.all([
   import('./mcp.js').then((module) => module.mcpCommand),
   import('./memory.js').then((module) => module.memoryCommand),

@@ -50,7 +50,9 @@ export interface InitializeAppOptions {
 export async function connectIdeForStartup(config: Config): Promise<void> {
   if (!config.getIdeMode()) return;
 
-  const ideClient = await IdeClient.getInstance();
+  const ideClient = await IdeClient.getInstance({
+    sandboxed: Boolean(config.getShellExecutionSandbox?.()),
+  });
   await ideClient.connect();
   logIdeConnection(config, new IdeConnectionEvent(IdeConnectionType.START));
 }

@@ -27,3 +27,6 @@ cd packages/core && npx vitest run src/tools/serpapi-web-search.test.ts src/tool
 npx vitest run src/tools/artifact/
 ```
 
+### Test growth limits (upstream, moved from AGENTS.md at v0.30.6 for the always-on budget)
+
+Across `packages/`, PRs adding >=2,000 net test lines trigger a growth warning and >4,000 net test lines block CI unless labeled `large-test-approved` (test files outside `packages/`, such as under `integration-tests/`, `scripts/tests/`, and `.github/scripts/`, remain guarded by the per-file size check); Linux unit test shards also warn on PR-touched test files exceeding 15s or individual test cases exceeding 3s.
