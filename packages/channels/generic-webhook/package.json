@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@qwen-code/channel-base": "0.30.3",
-    "@qwen-code/network-policy": "0.28.0",
+    "@qwen-code/network-policy": "0.30.3",
     "undici": "^7.30.2"
   },
   "devDependencies": {

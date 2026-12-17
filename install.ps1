@@ -28,7 +28,7 @@ $ErrorActionPreference = 'Stop'
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-$RepoUrl = 'https://github.com/undici77/qwen-code-no-telemetry'
+$RepoUrl = 'https://github.com/sweox/qwen-code-no-telemetry'
 $NodeMajorVersion = 22
 $InstallBase = Join-Path $env:LOCALAPPDATA 'qwen-code-no-telemetry'
 $NodeDir = Join-Path $InstallBase 'node'

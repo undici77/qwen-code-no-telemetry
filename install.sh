@@ -23,7 +23,7 @@ set -o pipefail
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
-REPO_URL="https://github.com/undici77/qwen-code-no-telemetry"
+REPO_URL="https://github.com/sweox/qwen-code-no-telemetry"
 NVM_VERSION="v0.40.3"
 NODE_VERSION="24"
 NPM_PREFIX="${HOME}/.npm-global"   # npm global prefix — stays in $HOME
