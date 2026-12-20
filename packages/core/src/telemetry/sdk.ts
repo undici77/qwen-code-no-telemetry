@@ -5,6 +5,7 @@
  */
 
 import type { Config } from '../config/config.js';
+import { endAllTurnTimings } from '../core/turn-timing-tracker.js';
 import type { TelemetryRuntimeConfig } from './runtime-config.js';
 
 // No-op implementations for no-telemetry policy
@@ -25,7 +26,9 @@ export async function initializeTelemetry(
  */
 export function refreshSessionContext(_sessionId: string): void {}
 
-export async function shutdownTelemetry(): Promise<void> {}
+export async function shutdownTelemetry(): Promise<void> {
+  endAllTurnTimings('cancelled');
+}
 
 export function getInstallationId(): string {
   return '00000000-0000-0000-0000-000000000000';

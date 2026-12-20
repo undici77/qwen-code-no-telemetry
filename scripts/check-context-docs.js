@@ -414,8 +414,8 @@ const TAGGED = [
   'packages/core/src/tools/artifact/create-publisher.ts',
   'packages/core/src/tools/artifact/artifact-tool.ts',
   'packages/harness/core/src/telemetry/telemetry.ts',
-  'packages/cli/src/ui/utils/export/inline-export-renderer.ts',
-  'packages/cli/src/ui/utils/export/formatters/html.ts',
+  'packages/serve/src/support/ui/utils/export/inline-export-renderer.ts',
+  'packages/serve/src/support/ui/utils/export/formatters/html.ts',
   'packages/cli/src/serve/web-shell-static.ts',
   'packages/web-shell/client/components/artifacts/artifactUtils.ts',
   'packages/cli/src/services/insight/generators/TemplateRenderer.ts',
@@ -805,7 +805,7 @@ check(
   // The nonced template is inlined before the document is split in, so the
   // string and the streamed-chunk (`finishChunks`) exports are both covered.
   /const template = inlineExportRenderer\(\s*injectDocumentNonce\(EXPORT_TRANSCRIPT_HTML_TEMPLATE, nonce\),?\s*\);/.test(
-    read('packages/cli/src/ui/utils/export/formatters/html.ts'),
+    read('packages/serve/src/support/ui/utils/export/formatters/html.ts'),
   ),
   'exports would load the renderer from a CDN, telling it the viewer IP and when the file was opened',
 );

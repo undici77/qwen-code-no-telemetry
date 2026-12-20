@@ -15,15 +15,10 @@ const { tryGenerateSessionTitleMock } = vi.hoisted(() => ({
   tryGenerateSessionTitleMock: vi.fn(),
 }));
 
-vi.mock('@qwen-code/qwen-code-core', async () => {
-  const actual = await vi.importActual<
-    typeof import('@qwen-code/qwen-code-core')
-  >('@qwen-code/qwen-code-core');
-  return {
-    ...actual,
-    tryGenerateSessionTitle: tryGenerateSessionTitleMock,
-  };
-});
+vi.mock('@qwen-code/qwen-code-core/services/sessionTitle.js', () => ({
+  tryGenerateSessionTitle: (...args: unknown[]) =>
+    tryGenerateSessionTitleMock(...args),
+}));
 
 describe('renameCommand', () => {
   const mockConfig = {
@@ -377,6 +372,32 @@ describe('renameCommand', () => {
       expect((result as { content: string }).content).toMatch(
         /requires a fast model/,
       );
+    });
+
+    it.each([
+      ['rate_limited', /rate limited/i],
+      ['auth_error', /authentication/i],
+      ['network_error', /reach the fast model/i],
+      ['timeout', /timed out/i],
+      ['invalid_response', /unusable response/i],
+    ])('maps %s to an actionable --auto error', async (reason, pattern) => {
+      tryGenerateSessionTitleMock.mockResolvedValue({
+        ok: false,
+        reason,
+      });
+      const mockConfig = {
+        getChatRecordingService: vi.fn().mockReturnValue({
+          recordCustomTitle: vi.fn(),
+        }),
+      };
+      mockContext = createMockCommandContext({
+        services: { config: mockConfig as never },
+      });
+
+      const result = await renameCommand.action!(mockContext, '--auto');
+
+      expect(result).toMatchObject({ messageType: 'error' });
+      expect((result as { content: string }).content).toMatch(pattern);
     });
 
     it('refuses --auto combined with a positional name', async () => {

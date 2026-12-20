@@ -104,9 +104,8 @@ These tests were changed (not deleted) to match fork behavior, so a merge that r
 |`packages/core/src/config/config.test.ts` (`getClearContextOnIdle`)|tool-result clearing disabled by default, explicit opt-in still honoured (§19)|
 |`packages/cli/src/config/settingsSchema.test.ts`|schema defaults for the two `clearContextOnIdle` thresholds are `-1` (§19)|
 |`packages/core/src/core/client.test.ts`|`setTools` builds declarations outside a leaked agent frame (§20)|
-|`packages/cli/src/ui/utils/export/formatters/html.test.ts`|the product export carries the renderer inline with no CDN URL or SRI tag; `buildAndExport` stubs the inline step because it checks only what `build.mjs` writes (§23)|
-|`packages/cli/src/serve/web-shell-static.test.ts`, `packages/cli/src/serve/server.test.ts`|the Web Shell CSP `connect-src` lists no export-renderer CDN origin (§23)|
-|`packages/cli/src/acp-integration/acpAgent.test.ts`|its `@qwen-code/qwen-code-core` mock whitelists `DEFAULT_TOOL_RESULTS_IDLE_MINUTES`, which the fork's `settingsSchema.ts` reads from core (§19); upstream's list omits it, and the Generated UI reload tests that load settings throw|
+|`packages/serve/src/support/ui/utils/export/formatters/html.test.ts`|the product export carries the renderer inline with no CDN URL or SRI tag; `buildAndExport` stubs the inline step because it checks only what `build.mjs` writes (§23)|
+|`packages/cli/src/serve/web-shell-static.test.ts`, `packages/cli/src/serve/server.static-and-appshot.test.ts`|the Web Shell CSP `connect-src` lists no export-renderer CDN origin (§23)|
 |`packages/cli/src/ui/statusLinePresets.test.ts`|the four fork items join the `context` color group with `fork` fixture data, because upstream's coverage check compares its groups against `STATUS_LINE_PRESET_ITEM_IDS`, which includes them (§15)|
 |`packages/cli/src/config/settings-baseline.test.ts`|`RECORDED_DEFAULTS` holds the fork's defaults: `enableAutoUpdate` and both `gitCoAuthor` flags `false` (§1), both `clearContextOnIdle` thresholds `-1` (§19)|
 |`packages/cli/src/serve/hosted-harness-route-telemetry.test.ts`|excluded by name in `packages/cli/vitest.config.ts` and `packages/cli/tsconfig.json`: it drives real otel globals the dummy layer lacks (§3 item 9)|
