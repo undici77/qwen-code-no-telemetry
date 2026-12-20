@@ -69,6 +69,14 @@ invariants and verification commands live in **`NO_TELEMETRY_GUIDELINES.md`**
 | Tool-result clearing off       | §19      | Both `clearContextOnIdle` triggers default to `-1`; users opt in through settings.                         |
 | Main-chat tool declarations    | §20      | `setTools()` builds declarations outside agent frames, so another model's view never leaks in.             |
 
+**Merge commits: the pre-commit hook rewrites upstream files.** lint-staged
+runs `prettier --write` on staged md/json/yaml/ts files, so committing an
+upstream merge re-formats files upstream did not format (seen at v0.29.6 and
+v0.30.8: re-padded markdown tables). Those bytes reopen a conflict on the next
+sync. After the merge commit, diff it against a pure merge
+(`git merge-tree --write-tree HEAD^1 HEAD^2`); restore any file only the hook
+changed to that result's bytes, then `git commit --amend --no-verify`.
+
 ## Module-specific Instructions
 
 Before changing `packages/managed-agent-server/**`, read its
