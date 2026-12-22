@@ -407,7 +407,7 @@ const TAGGED = [
   'packages/core/src/core/environmentContext.ts',
   'packages/core/src/memory/refresh.ts',
   'packages/core/src/core/openaiContentGenerator/converter.ts',
-  'packages/cli/src/config/config.ts',
+  'packages/serve/src/support/config/config.ts',
   'packages/settings/src/config/settingsSchema.ts',
   'packages/cli/src/ui/statusLinePresets.ts',
   'packages/cli/src/ui/hooks/useStatusLine.ts',
@@ -418,10 +418,13 @@ const TAGGED = [
   'packages/serve/src/support/ui/utils/export/formatters/html.ts',
   'packages/cli/src/serve/web-shell-static.ts',
   'packages/web-shell/client/components/artifacts/artifactUtils.ts',
+  'packages/web-shell/client/components/messages/image-proxy-auth.ts',
   'packages/cli/src/services/insight/generators/TemplateRenderer.ts',
   'packages/web-templates/src/insight/vite.config.mjs',
   'packages/web-templates/src/insight/src/fork-entry.ts',
   'packages/cli/src/serve/managed-local-runtime.ts',
+  'packages/cli/src/serve/managed-runtime-toolset.ts',
+  'packages/cli/src/serve/managed-local-gateway.ts',
   'packages/cli/src/serve/managed-local-serve.ts',
   'packages/cli/src/serve/managed-web-serve.ts',
   'packages/cli/src/serve/server.ts',
@@ -692,7 +695,7 @@ check(
 // These used to be proved only by vitest files nobody was forced to run
 // together, so a merge could drop one and the single gate command stayed
 // green. Each regex reads the assignment itself, never a schema description.
-// v0.30.6 moved the loader here; the cli path is a re-export.
+// v0.31.0 moved the loader to serve; the cli path is a re-export.
 const settingsTs = read('packages/settings/src/config/settings.ts');
 check(
   '§1 computeMergedSettings hardcodes enableAutoUpdate:false and gitCoAuthor off, unconditionally',
@@ -721,7 +724,7 @@ check(
   'a bare `void refreshModelCatalog()` is automatic models.dev egress at every startup',
 );
 for (const f of [
-  'packages/cli/src/config/config.ts',
+  'packages/serve/src/support/config/config.ts',
   'packages/core/src/config/config.ts',
 ]) {
   check(
@@ -907,7 +910,7 @@ check(
         [
           'grep',
           '-lE',
-          '(import|from|import\\()[^;]*image-proxy',
+          '(import|from|import\\()[^;]*(routes/image-proxy|registerImageProxyRoutes)',
           '--',
           'packages/*.ts',
           'packages/*.tsx',
@@ -921,6 +924,32 @@ check(
     }
   })(),
   'a remote markdown image would make the daemon contact any host the model names',
+);
+check(
+  '§26 Web Shell does not call the image proxy',
+  (() => {
+    try {
+      const callers = execFileSync(
+        'git',
+        [
+          'grep',
+          '-lE',
+          '(resolveImageProxyTarget|proxyRequestUrl|fetchAsBlob)',
+          '--',
+          'packages/web-shell/client',
+        ],
+        { encoding: 'utf8', maxBuffer: LIST_BUFFER },
+      )
+        .split('\\n')
+        .filter(
+          (f) => f.endsWith('.tsx') && !/\\.(test|spec)\\.tsx$/.test(f),
+        );
+      return callers.length === 0;
+    } catch (error) {
+      return error.status === 1; // git grep: no match
+    }
+  })(),
+  'a Markdown image would make the browser contact the proxy with model output',
 );
 
 // ── Dependencies: no OpenTelemetry in any manifest, lockfile or install ─────

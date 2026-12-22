@@ -286,10 +286,11 @@ The existing `timeout` field is **tool-call** timeout (used for each
 `discoveryTimeoutMs` — a long-running tool invocation is not a startup
 pathology.
 
-### Automatic stdio negotiation
+### Automatic protocol negotiation
 
-Stdio servers use the single-process legacy initialize flow by default. To
-connect to a modern-only stdio server, opt into automatic protocol negotiation:
+Stdio and HTTP (`httpUrl`) servers use the legacy initialize flow by default.
+To connect to a server that only speaks the 2026-07-28 protocol, or to receive
+its tool changes over that protocol, opt into automatic protocol negotiation:
 
 ```jsonc
 {
@@ -303,10 +304,25 @@ connect to a modern-only stdio server, opt into automatic protocol negotiation:
 }
 ```
 
-Automatic negotiation runs a short-lived copy of the configured server before
-starting the session process and can use up to five seconds of the discovery
-budget. Keep the default legacy policy for servers with non-idempotent startup
-side effects, single-owner locks or PID files, or slow initialize handshakes.
+For a stdio server, automatic negotiation runs a short-lived copy of the
+configured server before starting the session process and can use up to five
+seconds of the discovery budget. Keep the default legacy policy for stdio
+servers with non-idempotent startup side effects, single-owner locks or PID
+files, or slow initialize handshakes.
+
+For an HTTP server, Qwen Code first asks the server which protocol it speaks.
+Qwen Code tries the legacy handshake if the server returns an error page,
+drops the request, or takes more than half the discovery budget to respond
+(2.5 seconds by default, capped at five seconds). If the SDK rejects a mixed
+version list (`-32022`) during the 2026-07-28 probe, a retry requires a legacy
+version both sides support. HTTP 401 and 403 do not trigger fallback.
+SSE (`url`) uses the legacy handshake. If you set both `httpUrl` and `url`,
+Qwen Code uses `httpUrl` and can negotiate.
+
+On 2026-07-28 connections, Qwen Code tries to reopen the change stream when
+it ends. If the server explicitly refuses, Qwen Code logs a warning and keeps
+the server connected. After three consecutive transport failures while
+reopening the stream, Qwen Code marks the server disconnected.
 
 ### When a server changes its tools
 
@@ -520,7 +536,7 @@ Optional:
 | `env`                  | object                                        | Environment variables for the server process. Values can reference environment variables using `$VAR_NAME` or `${VAR_NAME}` syntax                                                                                                                                |
 | `cwd`                  | string                                        | Working directory for Stdio transport                                                                                                                                                                                                                             |
 | `timeout`              | number<br>(default: 600,000)                  | Request timeout in milliseconds (default: 600,000ms = 10 minutes)                                                                                                                                                                                                 |
-| `versionNegotiation`   | `"auto" \| "legacy"`<br>(default: `"legacy"`) | For Stdio servers, `"auto"` opts into protocol negotiation on a disposable sibling process. The default `"legacy"` starts only the session process.                                                                                                               |
+| `versionNegotiation`   | `"auto" \| "legacy"`<br>(default: `"legacy"`) | `"auto"` probes a disposable stdio process or a Streamable HTTP server (`httpUrl`) before connecting. SSE (`url`) uses the legacy handshake. `httpUrl` takes precedence over `url`. The default `"legacy"` skips negotiation.                                     |
 | `trust`                | boolean<br>(default: false)                   | When `true`, bypasses tool call confirmations for this server in a trusted workspace (default: `false`)                                                                                                                                                           |
 | `includeTools`         | array                                         | List of tool names to include from this MCP server. When specified, only the tools listed here will be available from this server (allowlist behavior). If not specified, all tools from the server are enabled by default.                                       |
 | `excludeTools`         | array                                         | List of tool names to exclude from this MCP server. Tools listed here will not be available to the model, even if they are exposed by the server.<br>Note: `excludeTools` takes precedence over `includeTools` - if a tool is in both lists, it will be excluded. |

@@ -54,3 +54,30 @@ heading to `AGENTS.md` — `npm run check:context` fails if you do.
   [provider listing policy](CONTRIBUTING.md#adding-a-provider-preset-or-documentation).
   A maintainer must confirm eligibility and vetting before approval, including
   for docs-only PRs. Generic protocol documentation can follow normal review.
+
+### PR submission and review evidence
+
+- **Reviewer Test Plan** (template section): describe behaviors a reviewer
+  should verify and what to expect, not scripted test commands. Use **How to
+  verify** for reproduction steps; Before/After for Web Shell, TUI, and other
+  user-visible evidence when applicable.
+- **Visual evidence for Web Shell / TUI PRs**: when a PR changes user-visible
+  Web Shell or TUI UI/interactions, include real runtime screenshots (prefer
+  Before/After comparisons when changing existing behavior) in the PR
+  description's `Evidence (Before & After)` section. Do **not** commit PR
+  evidence screenshots into the PR branch (and do not push asset branches to the
+  upstream repository). For CLI/agent-authored PRs, host screenshots on an
+  `assets` branch (e.g., `assets/<topic>`) in your **public fork** and embed
+  their raw URLs (human authors may also upload directly in the GitHub PR
+  editor). Never substitute mockups or local file paths; if the environment
+  cannot capture real screenshots (e.g., headless CI), state that honestly and
+  provide alternative real output such as `tmux` captures or a short recording.
+- **Line wrapping**: do not hard-wrap the PR body at a fixed column width.
+  GitHub renders single newlines as `<br>`, so a wrapped description displays
+  as a narrow column. Write each paragraph or list item as one long line.
+- **Don't let review rounds balloon the PR.** Every accepted change widens the
+  diff and tends to trigger another round, so a PR can drift far past its
+  original intent. Once a PR has been through roughly **5 review rounds**, land
+  only Critical fixes — correctness, security, data loss, regressions — and
+  defer remaining Suggestions to a follow-up issue or PR. Record each deferral
+  in the PR thread so nothing is silently dropped.

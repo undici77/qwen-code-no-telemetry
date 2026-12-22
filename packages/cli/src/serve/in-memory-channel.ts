@@ -9,6 +9,6 @@
 // from './in-memory-channel.js'` callers inside `serve/` and the SDK
 // in-process bridge tests keep resolving without churn.
 //
-// @see ../../../acp-bridge/src/inMemoryChannel.ts for the implementation
+// @see ../../../acp-bridge/src/channel/inMemoryChannel.ts for the implementation
 //      plus design notes on `abort()` semantics and settlement shape.
-export * from '../../../acp-bridge/src/inMemoryChannel.js';
+export * from '../../../acp-bridge/src/channel/inMemoryChannel.js';

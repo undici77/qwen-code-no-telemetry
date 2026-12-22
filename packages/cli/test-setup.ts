@@ -9,7 +9,7 @@
 // non-TTY stdout, colors are disabled, giving plain-text output that assertions can check easily.
 import fs from 'node:fs';
 import path from 'node:path';
-import { pinQwenHome } from './vitest-global-setup.js';
+import { pinQwenHome } from '../../scripts/vitest-qwen-home-pin.js';
 
 // Unset NO_COLOR environment variable to ensure consistent theme behavior between local and CI test runs
 if (process.env['NO_COLOR'] !== undefined) {

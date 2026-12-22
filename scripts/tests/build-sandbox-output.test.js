@@ -17,10 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  BUILDER_TARBALL_COPY_LINE,
-  RUNTIME_STAGE_MARKER,
-} from '../build_sandbox_markers.js';
+import { RUNTIME_STAGE_MARKER } from '../build_sandbox_markers.js';
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -232,28 +229,20 @@ describe.skipIf(os.platform() === 'win32')(
       const runtimeStage = dockerfile.slice(
         dockerfile.indexOf(RUNTIME_STAGE_MARKER),
       );
-      // The --prebuilt build context holds only the staged Dockerfile and the
-      // two tarballs, so the runtime stage's COPY/ADD inventory must be exactly
-      // this one builder-sourced tarball copy: a second COPY --from=builder
-      // would reference the absent builder stage and fail the release build.
+      // The fork installs directly from GitHub, so its runtime stage has no
+      // builder COPY/ADD and must not reintroduce one.
       expect(
         runtimeStage
           .split('\n')
           .filter((line) => /^\s*(COPY|ADD)\s/i.test(line)),
-      ).toEqual([BUILDER_TARBALL_COPY_LINE]);
-      // The staged slice must also carry the ARG/ENV declarations the runtime
-      // stage depends on: hoisting a default above the marker (e.g. keeping a
-      // bare `ARG SANDBOX_NAME` in the stage) would ship an image with SANDBOX
-      // unset while this COPY/ADD pin stays green.
+      ).toEqual([]);
       for (const decl of [
-        'ARG SANDBOX_NAME="qwen-code-sandbox"',
-        'ARG CLI_VERSION_ARG',
-        'ARG APT_MIRROR=',
-        'ARG NPM_CONFIG_REGISTRY=',
-        'ENV SANDBOX="$SANDBOX_NAME"',
-        'ENV CLI_VERSION=$CLI_VERSION_ARG',
+        'ARG QWEN_REF=',
+        'ARG REPO_URL=',
+        'ENV QWEN_REF=${QWEN_REF}',
         'ENV NPM_CONFIG_PREFIX=/usr/local/share/npm-global',
         'ENV PATH=$PATH:/usr/local/share/npm-global/bin',
+        'npm pack "${REPO_URL}#${QWEN_REF}"',
       ]) {
         expect(runtimeStage).toContain(decl);
       }

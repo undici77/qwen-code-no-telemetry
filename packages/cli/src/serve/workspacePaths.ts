@@ -4,4 +4,4 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export * from '../../../acp-bridge/src/workspacePaths.js';
+export * from '../../../acp-bridge/src/utils/workspacePaths.js';

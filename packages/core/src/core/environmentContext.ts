@@ -112,7 +112,9 @@ export function markCompressedHistory(
 // snapshot. The snapshot lives in the stable messages prefix; simplifying a
 // large skill set limits cached-prefix growth. Typical small skill sets render
 // in full with no truncation (and thus no behavior change).
-export const MAX_SKILL_LISTING_CHARS = 8000;
+// Fork release allowance: keep the four fork-only model-invocable skills in
+// the startup listing without dropping them to satisfy the upstream budget.
+export const MAX_SKILL_LISTING_CHARS = 10_000;
 
 const WEEKDAYS = [
   'Sunday',

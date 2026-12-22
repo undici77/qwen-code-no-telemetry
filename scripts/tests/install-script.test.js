@@ -301,7 +301,8 @@ describe('installation scripts', () => {
       'if /i "!PROCESSOR_ARCHITECTURE!"=="AMD64" set "TARGET=win-x64"',
     );
     expect(script).not.toContain('if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64"');
-    expect(script).toContain('Expand-Archive');
+    expect(script).toContain('[IO.Compression.ZipFile]::ExtractToDirectory');
+    expect(script).not.toContain('Expand-Archive');
     expect(script).toContain('$env:QWEN_DOWNLOAD_URL');
     expect(script).toContain('$env:QWEN_ARCHIVE_FILE');
     expect(script).toContain(
@@ -3707,7 +3708,8 @@ printf '%s' "$RELEASE_CHECKSUMS" > "$dir/SHA256SUMS"
     const gitignore = readScript('.gitignore');
 
     expect(gitignore).not.toContain('!.qwen/design/');
-    expect(gitignore).not.toContain('!.qwen/e2e-tests/');
+    // The fork requires maintained E2E plans to remain trackable (§3 gate).
+    expect(gitignore).toContain('!.qwen/e2e-tests/');
   });
 
   it('documents optional native module parity for standalone installs', () => {

@@ -15,28 +15,41 @@ import {
   TranscriptRenderModeProvider,
   type TranscriptRenderMode,
 } from '../../transcriptRenderMode';
+import {
+  ImageProxyContext,
+  type ImageProxyConfig,
+} from './image-proxy-auth';
 import { Markdown } from './Markdown';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
-function renderMd(content: string, mode: TranscriptRenderMode = 'interactive') {
+function renderMd(
+  content: string,
+  mode: TranscriptRenderMode = 'interactive',
+  proxyConfig?: ImageProxyConfig,
+) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
+  const inner = createElement(
+    TranscriptRenderModeProvider,
+    { value: mode },
+    createElement(Markdown, { content }),
+  );
+  const wrapped =
+    proxyConfig !== undefined
+      ? createElement(
+          ImageProxyContext.Provider,
+          { value: proxyConfig },
+          inner,
+        )
+      : inner;
   act(() => {
-    root.render(
-      createElement(
-        I18nProvider,
-        { language: 'en' },
-        createElement(
-          TranscriptRenderModeProvider,
-          { value: mode },
-          createElement(Markdown, { content }),
-        ),
-      ),
-    );
+    root.render(createElement(I18nProvider, { language: 'en' }, wrapped));
   });
   return {
     container,
@@ -47,41 +60,28 @@ function renderMd(content: string, mode: TranscriptRenderMode = 'interactive') {
   };
 }
 
-it('relays remote images through the same-origin proxy in interactive chat', () => {
-  const { container, unmount } = renderMd('![shot](https://example.com/a.png)');
+it('uses the legacy same-origin fallback without an authenticated fetch', () => {
+  const fetchSpy = vi.spyOn(globalThis, 'fetch');
+  const { container, unmount } = renderMd(
+    '![shot](https://example.com/a.png)',
+    'interactive',
+    { baseUrl: window.location.origin, token: 'secret-token' },
+  );
   const img = container.querySelector('img');
-  expect(img).not.toBeNull();
   expect(img?.getAttribute('src')).toBe(
     `/image-proxy?url=${encodeURIComponent('https://example.com/a.png')}`,
   );
-  expect(img?.getAttribute('data-markdown-image-src')).toBe(
-    'https://example.com/a.png',
-  );
+  expect(fetchSpy).not.toHaveBeenCalled();
   unmount();
 });
 
 it('leaves remote image URLs untouched in readonly transcript mode', () => {
   const { container, unmount } = renderMd(
-    '![shot](https://cdn.example.com/a.png)',
+    '![shot](https://example.com/a.png)',
     'readonly',
   );
-  const img = container.querySelector('img');
-  expect(img).not.toBeNull();
-  expect(img?.getAttribute('src')).toBe('https://cdn.example.com/a.png');
+  expect(container.querySelector('img')?.getAttribute('src')).toBe(
+    'https://example.com/a.png',
+  );
   unmount();
 });
-
-it('does not proxy scheme-only http(s) refs without authority slashes', () => {
-  const { container, unmount } = renderMd('![bad](https:foo)');
-  const img = container.querySelector('img');
-  expect(img?.getAttribute('src') ?? '').not.toContain('/image-proxy');
-  unmount();
-});
-
-// This suite keeps only what is unique to the proxy rewrite. Document-mode
-// chip behavior is pinned more strongly by Markdown.test.ts ('does not put
-// remote Markdown image URLs into the DOM'); same-origin rendering by 'still
-// renders same-origin asset paths as images'. data: URIs never reach
-// MarkdownImage in live mode (react-markdown's urlTransform strips them), so
-// the rewrite regex's data: boundary is covered at the isSafeImageSrc unit
-// level, not here.

@@ -3972,6 +3972,7 @@ describe('Gemini Client (client.ts)', () => {
       expect(client.consumeManagedAutoMemoryRecall).toHaveBeenCalledWith(
         'tool_result',
       );
+      expect(mockTurnRunFn.mock.lastCall?.[4]?.toolResultsOnly).toBe(true);
       expect(lastRequest()).toEqual(
         expect.arrayContaining([
           '<system-reminder>unfinished todo: run tests</system-reminder>',
@@ -3991,6 +3992,7 @@ describe('Gemini Client (client.ts)', () => {
         ],
         'prompt-tool-result',
       );
+      expect(mockTurnRunFn.mock.lastCall?.[4]?.toolResultsOnly).toBeFalsy();
 
       const request = lastRequest();
       const functionResponseIndex = request.findIndex(
@@ -8502,6 +8504,8 @@ Other open files:
         ...requestWith(
           memoryRecallPart(expect.stringContaining('Unique strong hit.')),
         ),
+        undefined,
+        { toolResultsOnly: true },
       );
       expect(logMemoryRecallDelivery).toHaveBeenCalledWith(
         mockConfig,
@@ -8539,6 +8543,8 @@ Other open files:
         ...requestWith(
           memoryRecallPart(expect.stringContaining('Refined model result.')),
         ),
+        undefined,
+        { toolResultsOnly: true },
       );
     });
 
@@ -10158,6 +10164,24 @@ Other open files:
       );
       expect(recallAborted()).toBe(true);
       expect(client['pendingMemoryPrefetch']).toBeUndefined();
+    });
+
+    it('preserves a stalled-tool stop and cancels the pending prefetch', async () => {
+      const recallAborted = hangRecall();
+      installChat(noHistory());
+      const loop = {
+        type: LlmEventType.LoopDetected,
+        value: { loopType: LoopType.STALLED_TOOL_CALLS },
+      } as const;
+      mockTurnRunFn.mockImplementation(async function* () {
+        yield loop;
+        yield { type: LlmEventType.Content, value: 'unreachable' };
+      });
+      const events = await run([{ text: 'trigger a loop' }], 'stall', {
+        type: SendMessageType.UserQuery,
+      });
+      expect(events.at(-1)).toEqual(loop);
+      expect(recallAborted()).toBe(true);
     });
 
     it('drops the pending calls when the tool-call cap halts the turn', async () => {
@@ -13094,8 +13118,10 @@ Other open files:
           }),
         };
 
+        const onChannelSample = vi.fn();
         await run([{ text: 'acp turn' }], 'session########8', {
           type: SendMessageType.UserQuery,
+          onChannelSample,
           retractToolCallsOnRetry: true,
           stopPolicies: [stopPolicy],
         });
@@ -13103,6 +13129,8 @@ Other open files:
         expect(mockTurnConstructorFn).toHaveBeenCalledTimes(2);
         expect(mockTurnConstructorFn.mock.calls[0]?.[12]).toBe(true);
         expect(mockTurnConstructorFn.mock.calls[1]?.[12]).toBe(true);
+        expect(mockTurnConstructorFn.mock.calls[0]?.[14]).toBe(onChannelSample);
+        expect(mockTurnConstructorFn.mock.calls[1]?.[14]).toBe(onChannelSample);
       });
 
       it('excludes a concurrent side query and its unflagged continuation', async () => {

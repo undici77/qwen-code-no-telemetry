@@ -16,6 +16,7 @@ import {
 import { SKILL_SETTINGS_PROPERTIES } from './skill-settings-schema.js';
 import { MANAGED_SETTINGS_SCHEMA } from './managed-settings-schema.js';
 import { SERVE_AUTOFIX_PR_SETTING } from './serve-autofix-pr-schema.js';
+import { SERVE_INBOX_AUTOPILOT_SETTING } from './serve-inbox-autopilot-schema.js';
 import { SERVE_OAUTH_SETTING_SCHEMA } from './serve-oauth-settings-schema.js';
 import { AUTOFIX_PR_SETTINGS_SCHEMA } from './settings-schema-autofix-pr.js';
 import type {
@@ -392,6 +393,17 @@ const SETTINGS_SCHEMA = {
         showInDialog: false,
         items: { type: 'string' },
       },
+      allowedOrigins: {
+        type: 'array',
+        label: 'Allowed Page Origins',
+        category: 'Advanced',
+        requiresRestart: false,
+        default: [] as string[],
+        description:
+          'Additional exact HTTP(S) browser page origins allowed to connect to an authenticated externally-configured qwen serve daemon across origins. Honored from user, system, and system-defaults settings only — a workspace settings file must not grant cross-origin browser access to the daemon.',
+        showInDialog: false,
+        items: { type: 'string' },
+      },
       tokenQr: {
         type: 'boolean',
         label: 'Token QR',
@@ -472,6 +484,7 @@ const SETTINGS_SCHEMA = {
       cleanup: SERVE_CLEANUP_SETTINGS,
       oauth: SERVE_OAUTH_SETTING_SCHEMA,
       autofixPr: SERVE_AUTOFIX_PR_SETTING,
+      inboxAutopilot: SERVE_INBOX_AUTOPILOT_SETTING,
     },
   },
 
@@ -760,8 +773,8 @@ const SETTINGS_SCHEMA = {
         default: 'auto',
         description:
           'The language for the user interface. Use "auto" to detect from system settings. ' +
-          'You can also use custom language codes (e.g., "es", "fr") by placing JS language files ' +
-          'in ~/.qwen/locales/ (e.g., ~/.qwen/locales/es.js).',
+          'You can also use custom language codes (e.g., "it", "nl") by placing JS language files ' +
+          'in ~/.qwen/locales/ (e.g., ~/.qwen/locales/it.js).',
         showInDialog: true,
         options: [] as readonly SettingEnumOption[],
       },
@@ -792,6 +805,8 @@ const SETTINGS_SCHEMA = {
           { value: 'off', label: 'Off' },
           { value: 'zh-CN', label: 'Simplified Chinese' },
           { value: 'en', label: 'English' },
+          { value: 'ru', label: 'Russian' },
+          { value: 'ja', label: 'Japanese' },
         ],
       },
       terminalBell: {
@@ -1208,6 +1223,16 @@ const SETTINGS_SCHEMA = {
         default: false,
         description:
           'Show recent model health metrics in the Web Shell model picker.',
+        showInDialog: true,
+      },
+      showModelChannels: {
+        type: 'boolean',
+        label: 'Show Model Channels',
+        category: 'UI',
+        requiresRestart: false,
+        default: false,
+        description:
+          'Show channel fingerprints, local aliases, and recent observations in the Web Shell model picker.',
         showInDialog: true,
       },
       autoModeAcknowledged: {

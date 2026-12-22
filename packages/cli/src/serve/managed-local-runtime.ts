@@ -6,20 +6,112 @@
 
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { constants, createReadStream } from 'node:fs';
+import { constants, createReadStream, existsSync } from 'node:fs';
 import { access, lstat, readFile, realpath, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { valid } from 'semver';
 import { Storage } from '@qwen-code/qwen-code-core/config/storage.js';
 import { loadSettings } from '@qwen-code/settings/config/settings.js';
 import { getServeHost } from '@qwen-code/serve/host.js';
+import bundledRuntimeManifest from './managed-runtime-manifest.json' with { type: 'json' };
 
 export interface ManagedLocalRuntime {
   java: string;
   serverJar: string;
   cliEntry: string;
   serverSha256?: string;
+  runtimeVersion?: string;
+  protocolVersion?: number;
+}
+
+export interface ResolvedManagedRuntimeTarget {
+  cliVersion: string;
+  runtimeVersion: string;
+  protocolVersion: number;
+  pinnedServerSha256?: string;
+}
+
+export interface ResolveManagedLocalRuntimeOptions {
+  bundledManifest?: unknown;
+}
+
+const DEFAULT_LEGACY_PROTOCOL_VERSION = 1;
+const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/u;
+
+export function parseBundledManagedRuntimeManifest(
+  raw: unknown,
+  cliVersion: string,
+): ResolvedManagedRuntimeTarget {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('Embedded Managed runtime manifest must be a JSON object.');
+  }
+  const record = raw as Record<string, unknown>;
+  if (record['schemaVersion'] !== 1) {
+    throw new Error(
+      `Unsupported embedded Managed runtime manifest schemaVersion: ${String(record['schemaVersion'])}.`,
+    );
+  }
+  const protocolVersion = record['protocolVersion'];
+  if (
+    typeof protocolVersion !== 'number' ||
+    !Number.isInteger(protocolVersion) ||
+    protocolVersion < 1
+  ) {
+    throw new Error(
+      'Embedded Managed runtime manifest requires a positive integer protocolVersion.',
+    );
+  }
+  const rawRuntimeVersion = record['runtimeVersion'];
+  let pinnedRuntimeVersion: string | undefined;
+  if (rawRuntimeVersion !== null && rawRuntimeVersion !== undefined) {
+    if (
+      typeof rawRuntimeVersion !== 'string' ||
+      rawRuntimeVersion.length > 128 ||
+      valid(rawRuntimeVersion) !== rawRuntimeVersion
+    ) {
+      throw new Error(
+        `Embedded Managed runtime manifest has invalid runtimeVersion: ${String(rawRuntimeVersion)}.`,
+      );
+    }
+    pinnedRuntimeVersion = rawRuntimeVersion;
+  }
+  const rawServerSha256 = record['serverSha256'];
+  let pinnedServerSha256: string | undefined;
+  if (rawServerSha256 !== null && rawServerSha256 !== undefined) {
+    if (
+      typeof rawServerSha256 !== 'string' ||
+      !SHA256_HEX_PATTERN.test(rawServerSha256)
+    ) {
+      throw new Error(
+        'Embedded Managed runtime manifest serverSha256 must be a 64-character lowercase hex SHA-256.',
+      );
+    }
+    if (!pinnedRuntimeVersion) {
+      throw new Error(
+        'Embedded Managed runtime manifest cannot pin serverSha256 without pinning runtimeVersion.',
+      );
+    }
+    pinnedServerSha256 = rawServerSha256;
+  }
+  return {
+    cliVersion,
+    runtimeVersion: pinnedRuntimeVersion ?? cliVersion,
+    protocolVersion,
+    ...(pinnedServerSha256 ? { pinnedServerSha256 } : {}),
+  };
+}
+
+function isDevCheckoutMode(cliEntry: string): boolean {
+  if (process.env['DEV'] === 'true') return true;
+  if (cliEntry.endsWith('.ts')) return true;
+  const normalized = cliEntry.replace(/\\/g, '/');
+  const marker = '/packages/cli/';
+  const index = normalized.lastIndexOf(marker);
+  if (index <= 0) return false;
+  const repoRoot = cliEntry.slice(0, index);
+  return existsSync(path.join(repoRoot, 'scripts', 'managed-local-dev.mjs'));
 }
 
 const JAVA_21_RELEASE_PATTERN =
@@ -43,13 +135,18 @@ async function tryVerifyJava21FromReleaseFile(
 
 export interface ManagedLocalRuntimeMetadata {
   cliVersion?: string;
+  runtimeVersion?: string;
+  protocolVersion?: number;
   javaVersion?: string;
   javaSource?: 'bundled' | 'system';
   serverSha256Prefix?: string;
 }
 
 export async function readManagedLocalRuntimeMetadata(
-  runtime: Pick<ManagedLocalRuntime, 'serverJar'>,
+  runtime: Pick<
+    ManagedLocalRuntime,
+    'serverJar' | 'runtimeVersion' | 'protocolVersion'
+  >,
 ): Promise<ManagedLocalRuntimeMetadata> {
   const directory = path.dirname(runtime.serverJar);
   const metadata: ManagedLocalRuntimeMetadata = {};
@@ -66,12 +163,31 @@ export async function readManagedLocalRuntimeMetadata(
     ) {
       metadata.cliVersion = manifest['cliVersion'].trim();
     }
+    if (
+      typeof manifest['runtimeVersion'] === 'string' &&
+      manifest['runtimeVersion'].trim().length > 0
+    ) {
+      metadata.runtimeVersion = manifest['runtimeVersion'].trim();
+    } else if (runtime.runtimeVersion) {
+      metadata.runtimeVersion = runtime.runtimeVersion;
+    } else if (metadata.cliVersion) {
+      metadata.runtimeVersion = metadata.cliVersion;
+    }
+    if (
+      typeof manifest['protocolVersion'] === 'number' &&
+      Number.isInteger(manifest['protocolVersion']) &&
+      manifest['protocolVersion'] >= 1
+    ) {
+      metadata.protocolVersion = manifest['protocolVersion'];
+    } else if (runtime.protocolVersion !== undefined) {
+      metadata.protocolVersion = runtime.protocolVersion;
+    }
     const javaSource: 'bundled' | 'system' =
       manifest['javaSource'] === 'system' ? 'system' : 'bundled';
     metadata.javaSource = javaSource;
     if (
       typeof manifest['serverSha256'] === 'string' &&
-      /^[a-f0-9]{64}$/u.test(manifest['serverSha256'])
+      SHA256_HEX_PATTERN.test(manifest['serverSha256'])
     ) {
       metadata.serverSha256Prefix = manifest['serverSha256'].slice(0, 12);
     }
@@ -207,103 +323,200 @@ async function resolveSystemJava(): Promise<string> {
   return java;
 }
 
-export async function resolveManagedLocalRuntime(
-  cliEntry = process.argv[1],
-  runtimeDirectory = process.env['QWEN_MANAGED_LOCAL_RUNTIME_DIR'],
-): Promise<ManagedLocalRuntime> {
-  if (process.platform !== 'darwin' && process.platform !== 'linux') {
-    throw new Error('Managed local serve supports native macOS and Linux.');
-  }
-  if (
-    'bun' in process.versions ||
-    Number(process.versions.node.split('.')[0]) < 22
-  ) {
-    throw new Error(
-      'Managed local serve requires Node.js 22 or newer; Bun is unsupported.',
+type RuntimeDirectorySource = 'explicit' | 'colocated' | 'installed';
+
+interface VerifiedRuntimeDirectory {
+  java: string;
+  serverJar: string;
+  serverSha256: string;
+  runtimeVersion: string;
+  protocolVersion: number;
+}
+
+function formatMissingManifestError(params: {
+  directory: string;
+  source: RuntimeDirectorySource;
+  cliVersion: string;
+  runtimeVersion: string;
+  target: string;
+  devMode: boolean;
+}): Error {
+  const { directory, source, cliVersion, runtimeVersion, target, devMode } =
+    params;
+  const devHint = devMode
+    ? ' In a source checkout, run `npm run dev:managed-local` or set QWEN_MANAGED_LOCAL_RUNTIME_DIR to a locally built runtime directory.'
+    : '';
+  if (source === 'explicit') {
+    return new Error(
+      `Managed runtime is missing or invalid at ${directory} (from QWEN_MANAGED_LOCAL_RUNTIME_DIR). Point QWEN_MANAGED_LOCAL_RUNTIME_DIR to a valid runtime directory for v${runtimeVersion} (${target}), or unset it to use the default Managed runtime.${devHint}`,
     );
   }
-  if (!cliEntry) throw new Error('Cannot determine the installed CLI entry.');
-  const entry = await realpath(cliEntry);
-  const version = await getServeHost().getVersion();
-  const target = `${process.platform}-${process.arch}`;
-  const installed = path.join(
-    Storage.getGlobalQwenDir(),
-    'managed-runtime',
-    version,
-    target,
+  if (source === 'colocated') {
+    return new Error(
+      `Bundled Managed runtime is missing or invalid at ${directory} (expected v${runtimeVersion}, ${target}). Reinstall Qwen Code to restore the packaged runtime.${devHint}`,
+    );
+  }
+  const versionDetail =
+    cliVersion !== runtimeVersion
+      ? `v${runtimeVersion} (required by CLI v${cliVersion}, ${target})`
+      : `v${runtimeVersion} (${target})`;
+  return new Error(
+    `Managed runtime is missing or invalid at ${directory} (${versionDetail}). Remove the damaged directory to re-download a clean copy.${devHint}`,
   );
-  let directory = runtimeDirectory;
-  let systemJava: string | undefined;
-  if (directory === undefined) {
-    const colocated = path.join(path.dirname(entry), 'managed-runtime');
+}
+
+async function assertPathNotSymlinkIfExists(targetPath: string): Promise<void> {
+  try {
+    const info = await lstat(targetPath);
+    if (info.isSymbolicLink()) {
+      throw new Error(
+        `Managed runtime verification failed: ${targetPath} must not be a symbolic link.`,
+      );
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return;
+    throw error;
+  }
+}
+
+async function verifyRuntimeDirectory(params: {
+  directory: string;
+  target: string;
+  expectedProtocolVersion: number;
+  acceptedVersions: readonly string[];
+  pinnedServerSha256?: string;
+  requireNoSymlinks: boolean;
+  systemJava?: string;
+  source: RuntimeDirectorySource;
+  cliVersion: string;
+  runtimeVersion: string;
+  devMode: boolean;
+}): Promise<VerifiedRuntimeDirectory> {
+  const directory = path.resolve(params.directory);
+  const manifestPath = path.join(directory, 'manifest.json');
+  const serverJar = path.join(directory, 'server.jar');
+  if (params.requireNoSymlinks) {
+    let dirStats;
     try {
-      await lstat(colocated);
-      directory = colocated;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      directory = installed;
-      try {
-        await lstat(installed);
-      } catch (installedError) {
-        if ((installedError as NodeJS.ErrnoException).code !== 'ENOENT') {
-          throw installedError;
-        }
-        systemJava = await resolveSystemJava();
-        // [no-telemetry fork] NO_TELEMETRY_GUIDELINES.md §25: never download
-        // upstream's prebuilt Managed server JAR (Alibaba CDN first, then
-        // GitHub). The user supplies the runtime, or `--managed` stops here.
-        throw new Error(
-          `Managed runtime for CLI ${version}, ${target} is not installed, and this no-telemetry build never downloads it. ` +
-            `Install a managed-runtime payload you trust into ${installed}, or set QWEN_MANAGED_LOCAL_RUNTIME_DIR to its directory.`,
-        );
-      }
+      dirStats = await lstat(directory);
+    } catch {
+      throw formatMissingManifestError(params);
+    }
+    if (!dirStats.isDirectory() || dirStats.isSymbolicLink()) {
+      throw new Error(
+        `Managed runtime verification failed: ${directory} must be a regular directory (symlinks are not allowed).`,
+      );
     }
   }
-  directory = path.resolve(directory);
+  if (params.requireNoSymlinks) {
+    let manifestStats;
+    try {
+      manifestStats = await lstat(manifestPath);
+    } catch {
+      throw formatMissingManifestError(params);
+    }
+    if (manifestStats.isSymbolicLink()) {
+      throw new Error(
+        `Managed runtime verification failed: ${manifestPath} must not be a symbolic link.`,
+      );
+    }
+    if (!manifestStats.isFile()) {
+      throw formatMissingManifestError(params);
+    }
+  }
   let manifest: unknown;
   try {
-    manifest = JSON.parse(
-      await readFile(path.join(directory, 'manifest.json'), 'utf8'),
-    );
+    manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
   } catch {
+    throw formatMissingManifestError(params);
+  }
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
     throw new Error(
-      `Managed runtime is missing or invalid at ${directory}. Install the managed-runtime archive for CLI ${version}, ${target} into ${Storage.getGlobalQwenDir()}, ` +
-        'use the complete Managed local distribution, set QWEN_MANAGED_LOCAL_RUNTIME_DIR to its payload directory, or run `npm run dev:managed-local` from a source checkout.',
+      `Managed runtime must match CLI ${params.cliVersion} (runtime ${params.runtimeVersion}), ${params.target}, and Java 21.`,
+    );
+  }
+  const record = manifest as Record<string, unknown>;
+  const rawRuntimeVersion = record['runtimeVersion'];
+  const rawCliVersion = record['cliVersion'];
+  const effectiveRuntimeVersion =
+    rawRuntimeVersion !== undefined
+      ? typeof rawRuntimeVersion === 'string' && rawRuntimeVersion.length > 0
+        ? rawRuntimeVersion
+        : undefined
+      : typeof rawCliVersion === 'string' && rawCliVersion.length > 0
+        ? rawCliVersion
+        : undefined;
+  const rawProtocolVersion = record['protocolVersion'];
+  let effectiveProtocolVersion: number | undefined;
+  if (rawProtocolVersion === undefined) {
+    effectiveProtocolVersion = DEFAULT_LEGACY_PROTOCOL_VERSION;
+  } else if (
+    typeof rawProtocolVersion === 'number' &&
+    Number.isInteger(rawProtocolVersion) &&
+    rawProtocolVersion >= 1
+  ) {
+    effectiveProtocolVersion = rawProtocolVersion;
+  }
+
+  if (
+    record['schemaVersion'] !== 1 ||
+    !effectiveRuntimeVersion ||
+    typeof rawCliVersion !== 'string' ||
+    record['target'] !== params.target ||
+    record['javaMajor'] !== 21 ||
+    (record['javaSource'] !== undefined &&
+      record['javaSource'] !== 'bundled' &&
+      record['javaSource'] !== 'system') ||
+    typeof record['serverSha256'] !== 'string' ||
+    !SHA256_HEX_PATTERN.test(record['serverSha256']) ||
+    effectiveProtocolVersion === undefined
+  ) {
+    throw new Error(
+      `Managed runtime must match CLI ${params.cliVersion} (runtime ${params.runtimeVersion}), ${params.target}, and Java 21.`,
+    );
+  }
+  if (effectiveProtocolVersion !== params.expectedProtocolVersion) {
+    throw new Error(
+      `Managed runtime at ${directory} uses protocolVersion ${effectiveProtocolVersion}, but this CLI requires protocolVersion ${params.expectedProtocolVersion}.`,
+    );
+  }
+  if (!params.acceptedVersions.includes(effectiveRuntimeVersion)) {
+    throw new Error(
+      `Managed runtime must match CLI ${params.cliVersion} (runtime ${params.runtimeVersion}), ${params.target}, and Java 21.`,
     );
   }
   if (
-    !manifest ||
-    typeof manifest !== 'object' ||
-    !('schemaVersion' in manifest) ||
-    manifest.schemaVersion !== 1 ||
-    !('cliVersion' in manifest) ||
-    manifest.cliVersion !== version ||
-    !('target' in manifest) ||
-    manifest.target !== target ||
-    !('javaMajor' in manifest) ||
-    manifest.javaMajor !== 21 ||
-    ('javaSource' in manifest &&
-      manifest.javaSource !== 'bundled' &&
-      manifest.javaSource !== 'system') ||
-    !('serverSha256' in manifest) ||
-    typeof manifest.serverSha256 !== 'string' ||
-    !/^[a-f0-9]{64}$/u.test(manifest.serverSha256)
+    params.pinnedServerSha256 !== undefined &&
+    record['serverSha256'] !== params.pinnedServerSha256
   ) {
     throw new Error(
-      `Managed runtime must match CLI ${version}, ${target}, and Java 21.`,
+      `Managed runtime verification failed: Pinned server checksum mismatch (expected ${params.pinnedServerSha256}, manifest has ${record['serverSha256']}).`,
     );
   }
-  const serverJar = path.join(directory, 'server.jar');
+
   let java = path.join(directory, 'jre', 'bin', 'java');
   const digest = createHash('sha256');
   try {
+    if (params.requireNoSymlinks) {
+      const jarStats = await lstat(serverJar);
+      if (!jarStats.isFile() || jarStats.isSymbolicLink()) {
+        throw new Error('Not a regular server JAR file');
+      }
+    }
     for await (const chunk of createReadStream(serverJar)) digest.update(chunk);
-    if (digest.digest('hex') !== manifest.serverSha256) {
+    const actualSha256 = digest.digest('hex');
+    if (actualSha256 !== record['serverSha256']) {
       throw new Error('Server checksum mismatch');
     }
+    if (
+      params.pinnedServerSha256 !== undefined &&
+      actualSha256 !== params.pinnedServerSha256
+    ) {
+      throw new Error('Pinned server checksum mismatch');
+    }
     if (!(await stat(serverJar)).isFile()) throw new Error('Not a server JAR');
-    if ('javaSource' in manifest && manifest.javaSource === 'system') {
-      java = systemJava ?? (await resolveSystemJava());
+    if (record['javaSource'] === 'system') {
+      java = params.systemJava ?? (await resolveSystemJava());
     } else {
       await access(java, constants.X_OK);
       const release = await readFile(
@@ -322,7 +535,103 @@ export async function resolveManagedLocalRuntime(
   return {
     java,
     serverJar,
+    serverSha256: record['serverSha256'],
+    runtimeVersion: effectiveRuntimeVersion,
+    protocolVersion: effectiveProtocolVersion,
+  };
+}
+
+export async function resolveManagedLocalRuntime(
+  cliEntry = process.argv[1],
+  runtimeDirectory = process.env['QWEN_MANAGED_LOCAL_RUNTIME_DIR'],
+  options?: ResolveManagedLocalRuntimeOptions,
+): Promise<ManagedLocalRuntime> {
+  if (process.platform !== 'darwin' && process.platform !== 'linux') {
+    throw new Error('Managed local serve supports native macOS and Linux.');
+  }
+  if (
+    'bun' in process.versions ||
+    Number(process.versions.node.split('.')[0]) < 22
+  ) {
+    throw new Error(
+      'Managed local serve requires Node.js 22 or newer; Bun is unsupported.',
+    );
+  }
+  if (!cliEntry) throw new Error('Cannot determine the installed CLI entry.');
+  const entry = await realpath(cliEntry);
+  const cliVersion = await getServeHost().getVersion();
+  const runtimeTarget = parseBundledManagedRuntimeManifest(
+    options?.bundledManifest ?? bundledRuntimeManifest,
+    cliVersion,
+  );
+  const target = `${process.platform}-${process.arch}`;
+  const devMode = isDevCheckoutMode(entry);
+  const runtimeRoot = path.join(Storage.getGlobalQwenDir(), 'managed-runtime');
+  const installed = path.join(
+    runtimeRoot,
+    runtimeTarget.runtimeVersion,
+    target,
+  );
+
+  let directory = runtimeDirectory;
+  let source: RuntimeDirectorySource = 'explicit';
+  let systemJava: string | undefined;
+
+  if (directory === undefined) {
+    const colocated = path.join(path.dirname(entry), 'managed-runtime');
+    try {
+      await lstat(colocated);
+      directory = colocated;
+      source = 'colocated';
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      await assertPathNotSymlinkIfExists(runtimeRoot);
+      await assertPathNotSymlinkIfExists(path.dirname(installed));
+      directory = installed;
+      source = 'installed';
+      try {
+        await lstat(installed);
+      } catch (installedError) {
+        if ((installedError as NodeJS.ErrnoException).code !== 'ENOENT') {
+          throw installedError;
+        }
+        systemJava = await resolveSystemJava();
+        // [no-telemetry fork] NO_TELEMETRY_GUIDELINES.md §25: never download
+        // upstream's prebuilt Managed server JAR (Alibaba CDN first, then
+        // GitHub). The user supplies the runtime, or `--managed` stops here.
+        throw new Error(
+          `Managed runtime for CLI ${cliVersion}, ${target} is not installed, and this no-telemetry build never downloads it. ` +
+            `Install a managed-runtime payload you trust into ${installed}, or set QWEN_MANAGED_LOCAL_RUNTIME_DIR to its directory.`,
+        );
+      }
+    }
+  }
+
+  const acceptedVersions =
+    source === 'installed'
+      ? [runtimeTarget.runtimeVersion]
+      : [...new Set([runtimeTarget.runtimeVersion, runtimeTarget.cliVersion])];
+  const verified = await verifyRuntimeDirectory({
+    directory,
+    target,
+    expectedProtocolVersion: runtimeTarget.protocolVersion,
+    acceptedVersions,
+    pinnedServerSha256:
+      source === 'installed' ? runtimeTarget.pinnedServerSha256 : undefined,
+    requireNoSymlinks: source === 'installed',
+    systemJava,
+    source,
+    cliVersion: runtimeTarget.cliVersion,
+    runtimeVersion: runtimeTarget.runtimeVersion,
+    devMode,
+  });
+
+  return {
+    java: verified.java,
+    serverJar: verified.serverJar,
     cliEntry: entry,
-    serverSha256: manifest.serverSha256,
+    serverSha256: verified.serverSha256,
+    runtimeVersion: verified.runtimeVersion,
+    protocolVersion: verified.protocolVersion,
   };
 }
