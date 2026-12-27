@@ -19,6 +19,7 @@
 // NO_TELEMETRY_GUIDELINES.md §22.
 export const workspacePackageNames = new Set([
   '@qwen-code/acp-bridge',
+  '@qwen-code/acp-protocol',
   '@qwen-code/audio-capture',
   '@qwen-code/browser-use',
   '@qwen-code/channel-aone',
@@ -55,6 +56,7 @@ export const workspacePackageNames = new Set([
   '@qwen-code/settings',
   '@qwen-code/web-shell',
   '@qwen-code/web-templates',
+  '@qwen-code/worker-gateway',
   'qwen-code-vscode-ide-companion',
 ]);
 

@@ -301,6 +301,7 @@ const countTag = (files) =>
   );
 const s14 = countTag([
   'packages/core/src/core/client.ts',
+  'packages/core/src/core/openaiContentGenerator/pipeline.ts',
   'packages/core/src/core/environmentContext.ts',
   'packages/core/src/memory/refresh.ts',
   'packages/core/src/core/openaiContentGenerator/converter.ts',
@@ -404,6 +405,7 @@ const TAGGED = [
   'packages/core/src/config/config.ts',
   'packages/core/src/config/clearContextDefaults.ts',
   'packages/core/src/core/client.ts',
+  'packages/core/src/core/openaiContentGenerator/pipeline.ts',
   'packages/core/src/core/environmentContext.ts',
   'packages/core/src/memory/refresh.ts',
   'packages/core/src/core/openaiContentGenerator/converter.ts',
@@ -416,19 +418,19 @@ const TAGGED = [
   'packages/harness/core/src/telemetry/telemetry.ts',
   'packages/serve/src/support/ui/utils/export/inline-export-renderer.ts',
   'packages/serve/src/support/ui/utils/export/formatters/html.ts',
-  'packages/cli/src/serve/web-shell-static.ts',
+  'packages/serve/src/web-shell-static.ts',
   'packages/web-shell/client/components/artifacts/artifactUtils.ts',
   'packages/web-shell/client/components/messages/image-proxy-auth.ts',
   'packages/cli/src/services/insight/generators/TemplateRenderer.ts',
   'packages/web-templates/src/insight/vite.config.mjs',
   'packages/web-templates/src/insight/src/fork-entry.ts',
-  'packages/cli/src/serve/managed-local-runtime.ts',
-  'packages/cli/src/serve/managed-runtime-toolset.ts',
-  'packages/cli/src/serve/managed-local-gateway.ts',
-  'packages/cli/src/serve/managed-local-serve.ts',
-  'packages/cli/src/serve/managed-web-serve.ts',
-  'packages/cli/src/serve/server.ts',
-  'packages/cli/vitest.config.ts',
+  'packages/serve/src/managed-local-runtime.ts',
+  'packages/serve/src/managed-runtime-toolset.ts',
+  'packages/serve/src/managed-local-gateway.ts',
+  'packages/serve/src/managed-local-serve.ts',
+  'packages/serve/src/managed-web-serve.ts',
+  'packages/serve/src/server.ts',
+  'packages/serve/vitest.config.ts',
 ];
 const tagCount = (f) => (read(f).match(/\[no-telemetry fork\]/g) ?? []).length;
 for (const f of TAGGED) {
@@ -787,6 +789,14 @@ check(
   serpUrls.length === 0,
   serpUrls.join(', '),
 );
+// v0.32.0: upstream tags Qwen subscription requests with session/turn ids.
+check(
+  '§1 subscription requests carry no correlation headers',
+  !/x-qwen-sub-/.test(
+    read('packages/core/src/core/openaiContentGenerator/pipeline.ts'),
+  ),
+  'the session id, turn id and client type would reach the Qwen gateway',
+);
 // The `session_id` header carries a per-session identifier. It is sent only to
 // these three https Routify hosts; any addition is a new identifier egress path.
 const sessionHosts = read(
@@ -815,7 +825,7 @@ check(
 check(
   '§23 Web Shell CSP grants no export-renderer CDN origin',
   !/aliyuncs\.com|unpkg\.com/.test(
-    read('packages/cli/src/serve/web-shell-static.ts'),
+    read('packages/serve/src/web-shell-static.ts'),
   ),
 );
 check(
@@ -851,7 +861,7 @@ check(
 check(
   '§25 Managed runtime resolver refuses to download',
   (() => {
-    const src = read('packages/cli/src/serve/managed-local-runtime.ts');
+    const src = read('packages/serve/src/managed-local-runtime.ts');
     return (
       src.includes('this no-telemetry build never downloads it') &&
       !src.includes('installManagedLocalRuntime')
@@ -889,7 +899,7 @@ check(
 check(
   '§25 Managed server telemetry cannot be switched on from the environment',
   (() => {
-    const src = read('packages/cli/src/serve/managed-local-serve.ts');
+    const src = read('packages/serve/src/managed-local-serve.ts');
     return (
       !src.includes("startsWith('QWEN_MANAGED_AGENT_TELEMETRY_')") &&
       src.includes("'qwen.managed-agent.telemetry.enabled': false") &&
@@ -941,9 +951,7 @@ check(
         { encoding: 'utf8', maxBuffer: LIST_BUFFER },
       )
         .split('\\n')
-        .filter(
-          (f) => f.endsWith('.tsx') && !/\\.(test|spec)\\.tsx$/.test(f),
-        );
+        .filter((f) => f.endsWith('.tsx') && !/\\.(test|spec)\\.tsx$/.test(f));
       return callers.length === 0;
     } catch (error) {
       return error.status === 1; // git grep: no match

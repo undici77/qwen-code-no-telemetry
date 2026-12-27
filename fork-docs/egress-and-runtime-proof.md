@@ -80,6 +80,11 @@ Every path that can leave the device, and the gate that holds it. All are **off 
 |Remote OAuth login for `qwen serve` (v0.30.3)|`github.com`, `api.github.com`, or the configured OIDC issuer|Off until the user supplies `serve.oauth` / `--oauth-config` with a client id and an identity allowlist; workspace settings cannot enable it|
 |MCP OAuth token revocation (v0.30.6)|the MCP server's own token issuer|Runs only when the user removes an MCP server or clears its stored OAuth credentials. The endpoint must share the origin of the stored token URL or server URL, over https or loopback|
 |Web Shell Inbox Agent (v0.30.6)|a model provider from the user's own settings|Runs only when the user sends an Inbox message; https or loopback, `redirect: 'error'`|
+|Bun AOT preview update (v0.32.0)|`api.github.com` releases, then the release archive|Same gates as the npm update check: explicit `/update`, or the startup and `/daemon/update` checks that `enableAutoUpdate: false` turns off. Only an installed AOT preview build uses it, and the fork ships none|
+|`qwen worker connect` (personal worker, v0.32.0)|the gateway URL the user passes|Explicit command plus pairing or an enrollment token. Sends the machine's hostname as the default display name (`--name` overrides it), platform and capabilities to that gateway only|
+|`video_gen` (v0.32.0)|the configured video model's own endpoint|Registers only when a video model resolves with a key or a signed-in subscription; the default setting is empty|
+|WeChat remote OAuth login (v0.32.0)|`open.weixin.qq.com`, `api.weixin.qq.com`|Part of `serve.oauth`: off until the user configures the provider|
+|Inbox Agent and Autopilot (v0.32.0)|the user's own model provider, and `gh`|Both `enabled: false` by default, user settings only|
 |Pull-request features (`gh`)|the repository's GitHub host|Runs the user's own `gh`. The Web Shell calls it from the PR dialogs and `/pr`; the daemon's 5-minute refresh covers only sessions bound to a pull request (`QWEN_SESSION_PR_REFRESH_MINUTES=0` turns it off). Post-fix audit and the strict verifier are off by default|
 
 Two things to keep flagging rather than "fixing": the OSS publisher's object ACL defaults to **`public-read`**, so an artifact you deliberately publish is world-readable at a predictable key unless you set `acl`; and the artifact tool itself is registered by default, which is safe only because of the publisher-default and `ask` gates above. If either gate moves, that becomes a real leak path.
@@ -92,7 +97,7 @@ Read the actual default at each assignment; never infer it from a schema descrip
 grep -rn "enableAutoUpdate" packages/settings/src/config/settings.ts | grep -v "\.test\."
 grep -rn "usageStatisticsEnabled = " packages/core/src/config/config.ts
 grep -rn "00000000-0000-0000-0000-000000000000" packages/core/src/config/installationManager.ts
-grep -rni "publisher ?? 'local'" packages/cli/src/config/config.ts packages/core/src/config/config.ts
+grep -rni "publisher ?? 'local'" packages/serve/src/support/config/config.ts packages/core/src/config/config.ts
 # Must return BOTH files. Case-insensitive on purpose: the two layers spell the
 # same default with different identifiers (`settings.artifact?.publisher` in the
 # cli resolver, `params.artifactPublisher` in core), so a case- or format-

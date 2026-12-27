@@ -1,6 +1,6 @@
 {
   "name": "@qwen-code/qwen-code-next",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "description": "Qwen Code CLI on the Harness kernel",
   "repository": {
     "type": "git",
@@ -17,6 +17,7 @@
   ],
   "devDependencies": {
     "@types/react": "^19.2.0",
+    "@types/yargs": "^17.0.32",
     "typescript": "^5.3.3",
     "vitest": "^3.2.4"
   }

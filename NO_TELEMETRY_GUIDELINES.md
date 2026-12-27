@@ -52,6 +52,7 @@ Before changing any prose here, run `node scripts/check-doc-split.mjs <old.md> <
 4.  **NEUTRALIZED CORE**: All network-bound loggers are replaced with no-op functions.
 5.  **DISABLED AUTO-UPDATES**: Hardcode `enableAutoUpdate` to `false` in default settings. The hardcode in `LoadedSettings.computeMergedSettings` must be **unconditional** (it creates `merged.general` when absent): the startup gate is `enableAutoUpdate !== false`, so an `if (merged.general)` guard leaves it open for any user whose settings never set `general`.
 6.  **DISABLED GIT CO-AUTHOR**: Hardcode `gitCoAuthor` to `false` in default settings to prevent accidental identity leakage in commit history.
+7.  **NO CORRELATION HEADERS**: v0.32.0 tags every Qwen subscription request with `x-qwen-sub-session-id`, `x-qwen-sub-turn-id` and `x-qwen-sub-client-type`. Upstream gates them on usage statistics; the fork's `subscriptionHeaders()` (`openaiContentGenerator/pipeline.ts`) returns `undefined` unconditionally. `check:context` fails if `x-qwen-sub-` returns there.
 
 ---
 
@@ -118,10 +119,12 @@ Every successful merge REQUIRES:
     ```
 9.  **TEST SUITE ALIGNMENT**: The suites that cannot run against the dummy layer are excluded **by name** in `packages/core/vitest.config.ts` (9 at v0.27.3, down from 18 once each of the other nine was proved to compile and pass). The list is hand-curated, NOT "every `packages/core/src/telemetry/*.test.ts` except `uiTelemetry.test.ts`" — 25 of the directory's 34 suites run today (610 tests, all passing at v0.27.3), because that config's `resolve.alias` maps `@opentelemetry/api` to `src/telemetry/dummy-otel.ts` and five more otel packages to local fork modules, so a suite that imports only those names compiles and passes. Applying a glob exclusion silently deletes passing coverage. When upstream adds or changes a telemetry suite, run every file in the directory (including the excluded ones, through a scratch config that drops the list) and exclude only what fails, naming one of four causes: it imports an otel package the alias list does NOT cover (`loggers`, `session-events`: `api-logs`; `file-exporters`, `daemon-tracing`: `core`); it imports a module the fork deleted (`sdk`: `otlp-urls.ts`); it asserts span, context or trace-flag behavior the dummy discards (`tracer`, `session-tracing`, `session-context`); or it tests the `QwenLogger` upload/retry/proxy logic the fork stubbed out (`qwen-logger`). A suite on the list that now passes comes off it.
     `packages/cli` has no otel alias, so its suites import `dummy-otel.js` directly (§12). A cli suite that drives real otel globals (`setGlobalTracerProvider`, `setGlobalPropagator`, `setGlobalContextManager`) cannot compile or run against the dummy and is excluded by name in both `packages/cli/vitest.config.ts` and `packages/cli/tsconfig.json` (the build compiles tests): `hosted-harness-route-telemetry.test.ts` since v0.29.10.
+    v0.32.0 added `memory-extract` (imports `api-logs`) and `logging-content-generator.otel-attributes` (asserts recorded spans).
     v0.30.0 added four core suites to the list: `stream-context` (installs a real ContextManager), `logging-content-generator.failure-reason` and `log-to-span-processor.model-failure` (both import `api-logs`), and `core-tool-scheduler-span-metadata` (asserts span ERROR status, which the dummy `safeSetStatus` discards). The new cli suite `hosted-workspace-tool-tracing.test.ts` runs: it mocks `dummy-otel.js` instead of `@opentelemetry/api`.
     v0.30.6: `managed-local-serve.frontdoor.test.ts` (cli) asserts the fork's §25 strip instead of upstream's telemetry passthrough, and `command-metadata.test.ts` (cli) preloads `telemetry/types.js`: entered by concurrent imports, core's `types → mcp-tool → truncation → read-file` cycle deadlocks vite-node (upstream too), and the whole cli run never ends. A cli run idle with no workers left is this; run it with `--shard=i/8` to find the file.
     v0.30.3 moved the settings schema: `packages/cli/src/config/settingsSchema.ts` is now a one-line re-export and the content, fork defaults included, lives in `packages/settings/src/config/settingsSchema.ts`. When upstream turns a patched file into such a shim, 3-way merge the fork edits into the new path (`git merge-file`); resolving to either side alone drops the §1, §1.5, §1.7 and §19 defaults.
     v0.30.6 did the same to about 45 `packages/cli/src` files, now re-exports of `packages/settings/src/config/` and `packages/serve/src/support/`. One was fork-patched: `config/settings.ts`, whose §1 auto-update and co-author hardcode now lives in `packages/settings/src/config/settings.ts` (`check:context` reads it there). To find such shims, list the files that are fork-patched and under 12 lines in the new tag.
+    v0.32.0 moved all of `packages/cli/src/serve` to `packages/serve/src`, and `scripts/check-serve-boundary.mjs` fails if the old directory exists. Merge with `git -c merge.renameLimit=20000`, or the fork patches in those files are lost instead of carried. In `packages/serve` import the dummy as `@qwen-code/qwen-code-core/telemetry/dummy-otel.js`: the package cannot reach core's source by relative path. The excluded `hosted-harness-route-telemetry.test.ts` is now named in the `packages/serve` vitest and tsconfig files. `telemetry/local-session-llm-exporter.ts` (an otel span exporter writing local files) and its suite are deleted, so `/managed/local/telemetry/sessions/:id` always reports no requests.
 10. **WEBSEARCH/SERPAPI CHECK** ⚠️ See Section 1.5: Verify the built-in `web_search` tool still uses SerpApi backend and NOT DashScope/Google/GLM/Tavily. The guarantee is a test, not a grep:
     ```bash
     cd packages/core && npx vitest run src/tools/serpapi-web-search.test.ts src/tools/web-search.test.ts
@@ -301,22 +304,22 @@ Every successful merge REQUIRES:
 
     ```bash
     cd packages/serve && npx vitest run src/support/ui/utils/export/inline-export-renderer.test.ts src/support/ui/utils/export/formatters/html.test.ts
-    grep -n "aliyuncs\|unpkg" packages/cli/src/serve/web-shell-static.ts   # zero lines
+    grep -n "aliyuncs\|unpkg" packages/serve/src/web-shell-static.ts   # zero lines
     cd packages/cli && npx vitest run src/services/insight/generators/insight-offline.test.ts   # §24
     ```
 
 23. **MANAGED JAR DOWNLOAD CHECK** ⚠️ See Section 25: `qwen serve --managed` must not download its server.
 
     ```bash
-    grep -n "installManagedLocalRuntime" packages/cli/src/serve/managed-local-runtime.ts   # zero lines
-    cd packages/cli && npx vitest run src/serve/managed-local-runtime.test.ts src/serve/managed-local-serve.test.ts
+    grep -n "installManagedLocalRuntime" packages/serve/src/managed-local-runtime.ts   # zero lines
+    cd packages/serve && npx vitest run src/managed-local-runtime.test.ts src/managed-local-serve.test.ts src/managed-local-serve.frontdoor.test.ts
     ```
 
 24. **IMAGE PROXY CHECK** ⚠️ See Section 26: the daemon must not fetch images named in model output.
 
     ```bash
-    grep -n "image-proxy.js" packages/cli/src/serve/server.ts packages/cli/src/serve/managed-web-serve.ts   # zero lines
-    cd packages/cli && npx vitest run src/serve/server-image-proxy-mount.test.ts src/serve/managed-web-serve.test.ts
+    grep -n "image-proxy.js" packages/serve/src/server.ts packages/serve/src/managed-web-serve.ts packages/serve/src/managed-local-gateway.ts   # zero lines
+    cd packages/serve && npx vitest run src/server-image-proxy-mount.test.ts src/managed-web-serve.test.ts src/managed-local-gateway.test.ts
     ```
 
 ---
@@ -390,9 +393,8 @@ When merging from `main`, conflicts may arise. Use this priority order:
 
 `git checkout --theirs <file>` takes upstream's bytes for the entire file, so it silently deletes
 fork lines that sit outside the conflicted hunk. `eslint.legacy-filenames.mjs` is the case that bit:
-it is an allowlist of legacy camelCase filenames, and the fork carries entries for its own re-export
-shims (`packages/cli/src/serve/bridgeErrors.ts`, `bridgeOptions.ts`, `bridgeTypes.ts`,
-`workspacePaths.ts`) which upstream never had. Accepting upstream's side passed the merge and then
+it is an allowlist of legacy camelCase filenames, and the fork carried entries for its own re-export
+shims in `packages/cli/src/serve` (removed at v0.32.0, unused) which upstream never had. Accepting upstream's side passed the merge and then
 failed `npm run lint` with four naming errors.
 
 Resolve such files by **set union, gated on existence**, not by picking a side: a dev-only entry is
@@ -502,7 +504,7 @@ Upstream's `/insight` report (`packages/cli/src/services/insight/generators/Temp
 
 ## 25. Managed Server JAR Is Never Downloaded
 
-`qwen serve --managed` (off by default) runs the Java `packages/managed-agent-server` beside the daemon on loopback. Upstream's `resolveManagedLocalRuntime()` (`packages/cli/src/serve/managed-local-runtime.ts`) downloads `qwen-managed-agent-server-<version>.jar` and its `.sha256` on first use when no runtime is installed, trying `qwen-code-assets.oss-cn-hangzhou.aliyuncs.com` first and GitHub releases second. That tells Alibaba's CDN the user's IP and CLI version, and it runs a prebuilt binary that this tree did not build, so nothing the fork audits in the Java source vouches for it.
+`qwen serve --managed` (off by default) runs the Java `packages/managed-agent-server` beside the daemon on loopback. Upstream's `resolveManagedLocalRuntime()` (`packages/serve/src/managed-local-runtime.ts`) downloads `qwen-managed-agent-server-<version>.jar` and its `.sha256` on first use when no runtime is installed, trying `qwen-code-assets.oss-cn-hangzhou.aliyuncs.com` first and GitHub releases second. That tells Alibaba's CDN the user's IP and CLI version, and it runs a prebuilt binary that this tree did not build, so nothing the fork audits in the Java source vouches for it.
 
 **The fork patch**: the resolver throws where it used to call `installManagedLocalRuntime()`, naming the directory to install into and `QWEN_MANAGED_LOCAL_RUNTIME_DIR`. A runtime the user supplies (that variable, a `managed-runtime/` directory beside the CLI entry, or the cache directory) is still validated and used. `managed-local-download.ts` stays as upstream wrote it, with no caller.
 
@@ -514,9 +516,9 @@ The Java server's own OpenTelemetry tracing is off by default, and the CLI strip
 
 ## 26. Remote Markdown Images Are Never Fetched
 
-v0.30.1 added `GET /image-proxy?url=…` (`packages/cli/src/serve/routes/image-proxy.ts`): the Web Shell rewrites every `![](https://host/…)` in an interactive transcript to it, and the daemon fetches the URL as soon as the message renders. Until then the Web Shell CSP (`img-src 'self' data: blob:`) blocked such images. The proxy has SSRF guards, but they only protect private addresses: any public host named in model output is contacted with no click, which reveals the user's IP and lets a prompt injection carry conversation data out in the query string.
+v0.30.1 added `GET /image-proxy?url=…` (`packages/serve/src/routes/image-proxy.ts`): the Web Shell rewrites every `![](https://host/…)` in an interactive transcript to it, and the daemon fetches the URL as soon as the message renders. Until then the Web Shell CSP (`img-src 'self' data: blob:`) blocked such images. The proxy has SSRF guards, but they only protect private addresses: any public host named in model output is contacted with no click, which reveals the user's IP and lets a prompt injection carry conversation data out in the query string.
 
-**The fork patch** is the omission of both mounts, in `server.ts` and `managed-web-serve.ts`. The browser's request gets a 404 from the daemon and `MarkdownImage` shows its existing fallback: the alt text, or the URL when there is none. `image-proxy.ts` and the Web Shell client stay as upstream wrote them; the route has no caller. The CSP must keep blocking remote `img-src`.
+**The fork patch** is the omission of all three mounts, in `server.ts`, `managed-web-serve.ts` and (since v0.31.0) `managed-local-gateway.ts`. The browser's request gets a 404 from the daemon and `MarkdownImage` shows its existing fallback: the alt text, or the URL when there is none. `image-proxy.ts` and the Web Shell client stay as upstream wrote them; the route has no caller. The CSP must keep blocking remote `img-src`.
 
 **On merge**: `check:context` fails if any production file imports the route again. Never mount it, and never widen `img-src`.
 

@@ -79,10 +79,16 @@ changed to that result's bytes, then `git commit --amend --no-verify`.
 
 ## Module-specific Instructions
 
-Before changing `packages/managed-agent-server/**`, read its
-[AGENTS.md](packages/managed-agent-server/AGENTS.md). It supplements
-these repository-wide rules with Java verification and service constraints;
-the common design, self-audit, and PR workflows still apply.
+- Before changing `packages/managed-agent-server/**`, read its
+  [AGENTS.md](packages/managed-agent-server/AGENTS.md). It supplements
+  these repository-wide rules with Java verification and service constraints;
+  the common design, self-audit, and PR workflows still apply.
+- Before changing `packages/web-shell/**`, read its
+  [AGENTS.md](packages/web-shell/AGENTS.md). It supplements these
+  repository-wide rules with Web Shell UX, accessibility, visual craft, and
+  UI implementation conventions.
+- Do not edit `packages/harness/**` directly: it is synced from the upstream
+  Harness repository (fork exceptions: guidelines §22).
 
 ## Common Commands
 
@@ -225,8 +231,7 @@ npm run preflight  # Full check: clean → install → format → lint → build
 
 ### Web Shell UI development
 
-Verbatim in `.qwen/rules/web-shell.md`, path-gated on `packages/web-shell/**` and
-auto-injected on first touch of that package. Read it before editing there.
+See [packages/web-shell/AGENTS.md](packages/web-shell/AGENTS.md).
 
 ## Development Guidelines
 

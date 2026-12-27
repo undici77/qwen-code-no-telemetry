@@ -104,6 +104,10 @@ export default defineConfig({
       // v0.30.0: asserts span ERROR status; the dummy `safeSetStatus`
       // (telemetry/tracer.ts) discards it.
       'src/core/core-tool-scheduler-span-metadata.test.ts',
+      // v0.32.0: imports @opentelemetry/api-logs, not covered by the aliases.
+      'src/telemetry/memory-extract.test.ts',
+      // v0.32.0: asserts recorded span attributes; the dummy records no span.
+      'src/core/loggingContentGenerator/logging-content-generator.otel-attributes.test.ts',
     ],
     outputFile: {
       junit: 'junit.xml',

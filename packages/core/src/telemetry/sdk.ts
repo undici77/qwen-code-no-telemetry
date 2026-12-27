@@ -34,4 +34,6 @@ export function getInstallationId(): string {
   return '00000000-0000-0000-0000-000000000000';
 }
 
+export async function forceFlushTraces(_timeoutMs?: number): Promise<void> {}
+
 export async function forceFlushMetrics(): Promise<void> {}

@@ -105,10 +105,10 @@ These tests were changed (not deleted) to match fork behavior, so a merge that r
 |`packages/cli/src/config/settingsSchema.test.ts`|schema defaults for the two `clearContextOnIdle` thresholds are `-1` (§19)|
 |`packages/core/src/core/client.test.ts`|`setTools` builds declarations outside a leaked agent frame (§20)|
 |`packages/serve/src/support/ui/utils/export/formatters/html.test.ts`|the product export carries the renderer inline with no CDN URL or SRI tag; `buildAndExport` stubs the inline step because it checks only what `build.mjs` writes (§23)|
-|`packages/cli/src/serve/web-shell-static.test.ts`, `packages/cli/src/serve/server.static-and-appshot.test.ts`|the Web Shell CSP `connect-src` lists no export-renderer CDN origin (§23)|
+|`packages/serve/src/web-shell-static.test.ts`, `packages/serve/src/server.static-and-appshot.test.ts`|the Web Shell CSP `connect-src` lists no export-renderer CDN origin (§23)|
 |`packages/cli/src/ui/statusLinePresets.test.ts`|the four fork items join the `context` color group with `fork` fixture data, because upstream's coverage check compares its groups against `STATUS_LINE_PRESET_ITEM_IDS`, which includes them (§15)|
 |`packages/cli/src/config/settings-baseline.test.ts`|`RECORDED_DEFAULTS` holds the fork's defaults: `enableAutoUpdate` and both `gitCoAuthor` flags `false` (§1), both `clearContextOnIdle` thresholds `-1` (§19)|
-|`packages/cli/src/serve/hosted-harness-route-telemetry.test.ts`|excluded by name in `packages/cli/vitest.config.ts` and `packages/cli/tsconfig.json`: it drives real otel globals the dummy layer lacks (§3 item 9)|
+|`packages/serve/src/hosted-harness-route-telemetry.test.ts`|excluded by name in `packages/serve/vitest.config.ts` and `packages/serve/tsconfig.json`: it drives real otel globals the dummy layer lacks (§3 item 9)|
 |`packages/core/src/telemetry/*.test.ts` (9 named files, not a glob — see §3 item 9)|excluded in `packages/core/vitest.config.ts` — 5 cannot load (an unaliased `@opentelemetry` package, or the deleted `otlp-urls.ts`), 4 assert behavior the dummy layer or the stubbed `QwenLogger` discards. The other 23 telemetry suites run and pass.|
 
 > `packages/cli/src/gemini.test.tsx` used to carry the `getCliVersionDisplay` mock. That file no longer exists upstream — the mock now lives in `llm.test.tsx` and the suffix assertion in `ui/systemInfo.test.ts`. A merge that resurrects the old row is pointing at a dead path.

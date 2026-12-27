@@ -52,9 +52,9 @@ import {
   usePrLinkOpener,
 } from '../pr-panel/pr-link';
 import {
-  DEFAULT_WEB_SHELL_MARKDOWN_CHART,
   WebShellMarkdownChartProvider,
   createWebShellMarkdownChartPre,
+  resolveAssistantMarkdownChart,
 } from './MarkdownChartRenderer';
 import styles from './Markdown.module.css';
 
@@ -1442,14 +1442,8 @@ export const Markdown = memo(function Markdown({
     mountFootnotePreview,
   ]);
   const chart =
-    !documentMode &&
-    source === 'assistant' &&
-    !sourceComponents?.code &&
-    !sourceComponents?.pre
-      ? (sourceMarkdown?.chart ??
-        (sourceMarkdown?.renderCodeBlock
-          ? undefined
-          : DEFAULT_WEB_SHELL_MARKDOWN_CHART))
+    source === 'assistant'
+      ? resolveAssistantMarkdownChart(sourceMarkdown, documentMode)
       : undefined;
   const chartPre = useMemo(
     () =>
