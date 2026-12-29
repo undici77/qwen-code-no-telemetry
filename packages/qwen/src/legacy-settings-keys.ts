@@ -71,6 +71,34 @@ export function isAccountType(selectedType: unknown): boolean {
   return isNonEmptyString(selectedType) && !normalizeProtocol(selectedType);
 }
 
+const NOT_CHAT = [
+  'voiceOnly',
+  'imageOnly',
+  'visionOnly',
+  'realtimeOnly',
+  'videoOnly',
+];
+
+/** Whether an entry serves another purpose, which the kernel has no models for. */
+export function isNotChat(entry: SettingsRoot): boolean {
+  return NOT_CHAT.some((flag) => entry[flag] === true);
+}
+
+/**
+ * Whether `modelProviders` declares a chat model. Without one, 0.28 uses the
+ * endpoint in `security.auth`; it leaves empty buckets behind when it deletes.
+ */
+export function declaresChatModels(modelProviders: unknown): boolean {
+  return Object.values(record(modelProviders)).some(
+    (entries) =>
+      Array.isArray(entries) &&
+      entries.some(
+        (entry) =>
+          isRecord(entry) && isNonEmptyString(entry['id']) && !isNotChat(entry),
+      ),
+  );
+}
+
 // The kernel offers the models of a Qoder account only while it is selected.
 function isQoderAccount(selectedType: unknown): boolean {
   return isNonEmptyString(selectedType) && selectedType.startsWith('qoder-');
@@ -201,7 +229,7 @@ export function createModelLookup(
         entry[1]['baseUrl'] === baseUrl,
     );
   const routes: ModelRoute[] = [];
-  if (isRecord(settings['modelProviders'] ?? user['modelProviders'])) {
+  if (declaresChatModels(modelProviders)) {
     for (const [bucketId, entries] of Object.entries(modelProviders)) {
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
@@ -490,6 +518,8 @@ export function storePreferences(
     const entry = after[key];
     const legacyKey = legacyKeyOf(key, lookup);
     if (legacyKey === undefined || (entry !== undefined && !isRecord(entry))) {
+      // Unchanged, and perhaps still under the 0.28 key of a deleted model.
+      if (isDeepStrictEqual(before[key], entry)) continue;
       if (entry === undefined) delete result[key];
       else result[key] = entry;
       continue;
@@ -641,6 +671,10 @@ const trimmedString = (value: unknown): string | undefined =>
   isNonEmptyString(value) ? value.trim() : undefined;
 const booleanOnly = (value: unknown): boolean | undefined =>
   typeof value === 'boolean' ? value : undefined;
+const stringArrayOnly = (value: unknown): string[] | undefined =>
+  Array.isArray(value) && value.every((entry) => typeof entry === 'string')
+    ? [...value]
+    : undefined;
 
 const CROSS_SESSION_INBOUND_VALUES: readonly unknown[] = [
   'accept',
@@ -737,6 +771,9 @@ export const MOVED_SETTINGS: readonly MovedSetting[] = [
       }
       return model.includes('/') ? undefined : model;
     },
+  }),
+  moved('context.includeDirectories', 'permissions.additionalDirectories', {
+    decode: stringArrayOnly,
   }),
   moved(
     'context.loadFromIncludeDirectories',

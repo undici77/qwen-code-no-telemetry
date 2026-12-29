@@ -1184,6 +1184,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(supports-color@7.2.0)(zod@4.6.6)
+      '@qwen-code/acp-protocol':
+        specifier: workspace:*
+        version: link:../acp-protocol
       '@qwen-code/network-policy':
         specifier: workspace:*
         version: link:../network-policy
@@ -2113,6 +2116,9 @@ importers:
       remark-gfm:
         specifier: ^4.0.0
         version: 4.0.1(supports-color@7.2.0)
+      remark-parse:
+        specifier: ^11.0.0
+        version: 11.0.0(supports-color@7.2.0)
       shiki:
         specifier: 3.20.0
         version: 3.20.0
@@ -2125,6 +2131,9 @@ importers:
       turndown:
         specifier: ^7.2.4
         version: 7.2.4
+      unified:
+        specifier: ^11.0.5
+        version: 11.0.5
       vaul:
         specifier: ^1.1.2
         version: 1.1.2(@types/react-dom@19.2.3(@types/react@19.2.10))(@types/react@19.2.10)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)

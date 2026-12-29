@@ -79,6 +79,7 @@ Before investigating a failure, confirm it is a regression on the clean `dev` br
 
 Further classes are environmental rather than fork regressions. Rule them out (Step 4b baseline) before spending time on any "new" failure:
 
+- **`build-qwen-aot.test.ts`** (scripts): "collects the native files" resolves dependencies of `packages/harness/core`, which the fork never installs (§22).
 - **`LspConfigLoader`** (core): `mock-fs` mocks `/workspace`, which collides with a checkout living under `/workspace`; it passes in a checkout elsewhere.
 - **Process-tree, cgroup and file-watcher tests** (core `hooks/`, acp-bridge `process-registry`, cli `managed-stdio-supervisor` / managed-runtime): real process reaping and file watching inside a container. They also fail under parallel load.
 - **`sessionService*.test.ts`** (core): `sessionService.rename.test.ts` mocked `path` but not the title sidecar, so as root it wrote session-title files into the REAL `/chats` and `/projects`, and leftovers made `getSessionTitle` return a stale title in other suites. Fixed at the source (the suite now stubs the sidecar I/O). Directories left by older runs are harmless to those suites but can be deleted by hand.
@@ -96,6 +97,7 @@ These tests were changed (not deleted) to match fork behavior, so a merge that r
 |Test|What it pins|
 |---|---|
 |`packages/core/src/config/installationManager.test.ts`|static UUID `00000000-0000-0000-0000-000000000000`|
+|`packages/core/src/tools/mcp-pool-reconnect-sessions.test.ts`|upstream's MCP Events case (`resumes events before a slow automatic connection completes`) and its imports are removed; the fork ships no `mcp/events` (v0.34.0)|
 |`packages/core/src/config/config.test.ts`|usage statistics disabled by default, and the §17 catalog-refresh gate: its `model-catalog-refresh.js` mock must stay a **partial** mock (`importOriginal`), because the fork's call site reads `MODEL_CATALOG_REFRESH_ENV` from that module — upstream's factory listing only `refreshModelCatalog` makes every `Config.initialize()` throw|
 |`packages/cli/src/config/settingsSchema.test.ts`|`gitCoAuthor` present in schema with default `false`|
 |`packages/cli/src/llm.test.tsx`|mocks `getCliVersionDisplay` to `1.0.0-no-telemetry`|

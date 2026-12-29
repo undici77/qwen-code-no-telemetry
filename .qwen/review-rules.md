@@ -81,3 +81,9 @@ heading to `AGENTS.md` — `npm run check:context` fails if you do.
   only Critical fixes — correctness, security, data loss, regressions — and
   defer remaining Suggestions to a follow-up issue or PR. Record each deferral
   in the PR thread so nothing is silently dropped.
+- **Check parallel implementation families outside the diff.** When changing a
+  guard, error mapping, protocol field, or lifecycle path in one member of a
+  family, check its twins even when untouched in the diff: ink ↔ OpenTUI;
+  REST ↔ ACP HTTP ↔ ACP WebSocket ↔ SDK; TypeScript ↔ Java record readers and
+  writers; local ↔ hosted session store; launch ↔ resume ↔ takeover; and each
+  Hook event and Hook type.

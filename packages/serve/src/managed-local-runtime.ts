@@ -31,6 +31,7 @@ export interface ManagedLocalRuntime {
   runtimeVersion?: string;
   protocolVersion?: number;
   source?: ManagedLocalRuntimeSource;
+  requiresIsolatedDatabase?: boolean;
 }
 
 export interface ResolvedManagedRuntimeTarget {
@@ -640,6 +641,11 @@ export async function resolveManagedLocalRuntime(
     serverSha256: verified.serverSha256,
     runtimeVersion: verified.runtimeVersion,
     protocolVersion: verified.protocolVersion,
+    ...(devMode ||
+    (source === 'explicit' &&
+      verified.serverSha256 !== runtimeTarget.pinnedServerSha256)
+      ? { requiresIsolatedDatabase: true }
+      : {}),
     source,
   };
 }

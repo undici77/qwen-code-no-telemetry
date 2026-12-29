@@ -402,6 +402,7 @@ check(
 // The §14/§15 checklists historically covered 5 of 10 tagged files, so a merge
 // could strip the §1.5 inert-key guards in the config files unnoticed.
 const TAGGED = [
+  'packages/qwen/src/acp/ext/session-feedback.ts',
   'packages/core/src/config/config.ts',
   'packages/core/src/config/clearContextDefaults.ts',
   'packages/core/src/core/client.ts',
@@ -425,7 +426,7 @@ const TAGGED = [
   'packages/web-templates/src/insight/vite.config.mjs',
   'packages/web-templates/src/insight/src/fork-entry.ts',
   'packages/serve/src/managed-local-runtime.ts',
-  'packages/serve/src/managed-runtime-toolset.ts',
+  'packages/serve/src/managed-worker-tool-config.ts',
   'packages/serve/src/managed-local-gateway.ts',
   'packages/serve/src/managed-local-serve.ts',
   'packages/serve/src/managed-web-serve.ts',
@@ -854,6 +855,32 @@ check(
   /!asset\.hasAttribute\(attribute\)/.test(
     read('packages/web-shell/client/components/artifacts/artifactUtils.ts'),
   ),
+);
+
+// §1: upstream's usage-stats (RUM) endpoint must appear in no production source.
+check(
+  '§1 no production source names a RUM upload endpoint',
+  (() => {
+    try {
+      return !execFileSync(
+        'git',
+        [
+          'grep',
+          '-lF',
+          'rum.aliyuncs.com',
+          '--',
+          'packages/*.ts',
+          'packages/*.tsx',
+          ':!*.test.ts',
+          ':!*.test.tsx',
+        ],
+        { encoding: 'utf8', maxBuffer: LIST_BUFFER },
+      ).trim();
+    } catch (error) {
+      return error.status === 1; // git grep: no match
+    }
+  })(),
+  'a RUM telemetry endpoint is back in the tree; neutralize it',
 );
 
 // §25: `qwen serve --managed` must never download upstream's Managed server

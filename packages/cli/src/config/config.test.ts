@@ -7659,17 +7659,18 @@ describe('loadCliConfig chatCompression', () => {
     });
   });
 
-  it('leaves the per-turn tool-call cap off unless maxToolCallsPerTurn is set', async () => {
+  it('caps a turn at 1000 tool calls unless maxToolCallsPerTurn is set', async () => {
     process.argv = ['node', 'script.js'];
     const argv = await parseArguments();
     const load = (model: Settings['model']) =>
       loadCliConfig({ model } as Settings, argv, undefined, []);
-    expect((await load({})).getMaxToolCallsPerTurn()).toBe(
-      Number.POSITIVE_INFINITY,
-    );
+    expect((await load({})).getMaxToolCallsPerTurn()).toBe(1000);
     expect(
       (await load({ maxToolCallsPerTurn: 100 })).getMaxToolCallsPerTurn(),
     ).toBe(100);
+    expect(
+      (await load({ maxToolCallsPerTurn: 0 })).getMaxToolCallsPerTurn(),
+    ).toBe(Number.POSITIVE_INFINITY);
     expect(
       (
         await load({
@@ -7677,7 +7678,7 @@ describe('loadCliConfig chatCompression', () => {
           skipLoopDetection: false,
         } as unknown as Settings['model'])
       ).getMaxToolCallsPerTurn(),
-    ).toBe(Number.POSITIVE_INFINITY);
+    ).toBe(1000);
   });
 
   it('should have undefined chatCompression if not in settings', async () => {

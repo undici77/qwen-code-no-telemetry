@@ -465,6 +465,8 @@ reordering, not a deletion. Run `npm run lint` before concluding an allowlist me
 
 **`packages/harness/core/src/telemetry/telemetry.ts` is neutralized in place** — same exported names and signatures, empty endpoint, no URL, no otel import, `reportCliStartedEvent()` returns `false` without emitting. A re-vendor overwrites the file, so expect it to conflict: that conflict is §3 item 21 firing, not noise. Read what the new version sends, then re-apply the no-op body. Its sibling test still asserts upstream behaviour and is dead here — the package is neither installed nor tested by the fork.
 
+**`packages/qwen` source carries its own upload code.** v0.34.0 added `src/acp/ext/session-feedback.ts`, which posts thumbs up/down with the session id, installation id, model and OS to Alibaba's RUM endpoint. The package is never built here, but the upload is neutralized in place anyway: `.invalid` host, empty sender. `check:context` fails if any production source names `rum.aliyuncs.com`. `report:merge-egress` did not list that host, because the URL is assembled from a bare hostname constant: also grep added lines for host literals (§3 item 21).
+
 **Verification:**
 
 ```bash

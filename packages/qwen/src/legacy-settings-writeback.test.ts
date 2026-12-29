@@ -193,6 +193,14 @@ const cases: Case[] = [
     edited: { model: 'inherit' },
   },
   {
+    next: 'permissions.additionalDirectories',
+    legacy: 'context.includeDirectories',
+    value: ['/extra/one'],
+    stored: ['/extra/one'],
+    edit: ['/extra/two'],
+    edited: ['/extra/two'],
+  },
+  {
     next: 'context.loadMemoryFromIncludeDirectories',
     legacy: 'context.loadFromIncludeDirectories',
     value: true,
@@ -687,6 +695,29 @@ describe('write-back of model.name', () => {
     expect(session.disk()['model']).toEqual(user.model);
   });
 
+  it.each(['project', 'local'] as const)(
+    'keeps the providers of a %s file as they are',
+    (scope) => {
+      const own = {
+        mine: {
+          baseUrl: URL_A,
+          apiKey: 'sk-project',
+          displayName: 'Mine',
+          unknown: [1],
+          models: [{ model: 'm' }],
+        },
+      };
+      const session = open({
+        [scope]: { ...providers, fastModel: 'claude', providers: own },
+      });
+      session.settings.setValue(scope, 'outputStyle', 'Concise');
+      const disk = session.disk(scope);
+      expect(JSON.stringify(disk['providers'])).toBe(JSON.stringify(own));
+      expect(disk['modelProviders']).toEqual(providers.modelProviders);
+      expect(disk).not.toHaveProperty('env');
+    },
+  );
+
   it('keeps a Qoder sign-in whichever model is chosen', () => {
     const security = { auth: { selectedType: 'qoder-oauth' } };
     const session = open({
@@ -1054,7 +1085,10 @@ describe('values that exist only in memory', () => {
     });
     session.settings.setValue('user', 'ui.language', 'en');
     expect(session.text()).not.toMatch(/sk-|undeclared/);
-    expect(session.text()).toContain('${KEY_A}');
+    expect(at(session.disk(), 'modelProviders')).toEqual(
+      providers.modelProviders,
+    );
+    expect(session.disk()).not.toHaveProperty('providers');
     expect(at(session.disk(), 'general.outputStyle')).toBe('${STYLE}');
   });
 
@@ -1094,5 +1128,27 @@ describe('values that exist only in memory', () => {
     expect(existsSync(session.paths.user)).toBe(false);
     session.settings.setValue('user', 'ui.language', 'en');
     expect(session.disk()).toEqual({ general: { language: 'en' } });
+  });
+
+  it('concatenates context.includeDirectories across user and project layers in order', () => {
+    const session = open({
+      user: { context: { includeDirectories: ['/u'] } },
+      project: { context: { includeDirectories: ['/w'] } },
+    });
+    expect(
+      at(session.settings.merged, 'permissions.additionalDirectories'),
+    ).toEqual(['/u', '/w']);
+    session.settings.setValue('project', 'permissions.additionalDirectories', [
+      '/w2',
+    ]);
+    expect(
+      at(session.settings.merged, 'permissions.additionalDirectories'),
+    ).toEqual(['/u', '/w2']);
+    expect(at(session.disk('user'), 'context.includeDirectories')).toEqual([
+      '/u',
+    ]);
+    expect(at(session.disk('project'), 'context.includeDirectories')).toEqual([
+      '/w2',
+    ]);
   });
 });

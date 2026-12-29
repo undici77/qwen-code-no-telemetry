@@ -8,6 +8,7 @@
     // No `"*"` catch-all: tsx resolves tsconfig `paths` at runtime, and a catch-all
     // bypasses each package's `exports` map, picking its CJS entry over its ESM one.
     "paths": {
+      "@qwen-code/acp-protocol/*": ["../acp-protocol/src/*"],
       "@lydell/node-pty": ["../../node_modules/@lydell/node-pty/node-pty.d.ts"],
       "@opentelemetry/api": ["./src/telemetry/dummy-otel.ts"],
       "@opentelemetry/sdk-logs": ["./src/telemetry/log-to-span-processor.ts"],
@@ -20,7 +21,10 @@
     }
   },
   "include": ["index.ts", "src/**/*.ts", "src/**/*.json"],
-  "references": [{ "path": "../network-policy" }],
+  "references": [
+    { "path": "../acp-protocol" },
+    { "path": "../network-policy" }
+  ],
   "exclude": [
     "node_modules",
     "dist",

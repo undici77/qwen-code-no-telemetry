@@ -109,7 +109,7 @@ FROM ghcr.io/qwenlm/qwen-code-mirror/node@sha256:83f487e0a63425e5b4d146fb5e5be57
 # declared before its own FROM.
 ARG APT_MIRROR=
 
-ARG QWEN_REF="v0.32.0-no-telemetry"
+ARG QWEN_REF="v0.34.0-no-telemetry"
 ARG REPO_URL="https://github.com/undici77/qwen-code-no-telemetry"
 
 ENV QWEN_REF=${QWEN_REF}
